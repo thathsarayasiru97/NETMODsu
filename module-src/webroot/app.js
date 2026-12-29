@@ -982,6 +982,18 @@
   }
 
   $('btn-stats-refresh').addEventListener('click', () => loadStats().then(() => showToast('Stats updated')));
+  
+  // Auto-start live stats monitoring by default so data usage is live
+  state.statsLive = true;
+  const liveBtn = $('btn-stats-live');
+  if (liveBtn) {
+    liveBtn.classList.add('active');
+    liveBtn.setAttribute('aria-pressed', 'true');
+  }
+  state.statsTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') loadStats();
+  }, 3000);
+
   $('btn-stats-live').addEventListener('click', () => {
     state.statsLive = !state.statsLive;
     const btn = $('btn-stats-live');
@@ -1089,6 +1101,8 @@
     if (d.status === 'done') {
       clearInterval(state.speedTimer);
       state.speedTimer = null;
+      document.querySelector('.speed-card')?.classList.remove('is-testing');
+      document.querySelector('.gauge-wrap')?.classList.remove('is-testing');
       $('speed-phase').textContent = fromLoad ? 'Last recorded result' : 'Speedtest complete';
       const coloText = d.exit_ip ? 'Exit: ' + d.exit_ip + (d.colo ? ' · ' + d.colo : '') : 'Server: Cloudflare Speed Edge';
       $('speed-colo').textContent = coloText;
@@ -1098,10 +1112,14 @@
     } else if (d.status === 'error') {
       clearInterval(state.speedTimer);
       state.speedTimer = null;
+      document.querySelector('.speed-card')?.classList.remove('is-testing');
+      document.querySelector('.gauge-wrap')?.classList.remove('is-testing');
       $('speed-phase').textContent = d.error || 'Speedtest error';
       btn.disabled = false;
       btn.textContent = 'Start Speedtest';
     } else if (d.status === 'running' && fromLoad && !state.speedTimer) {
+      document.querySelector('.speed-card')?.classList.add('is-testing');
+      document.querySelector('.gauge-wrap')?.classList.add('is-testing');
       btn.disabled = true;
       btn.textContent = 'Testing...';
       startSpeedtestPolling();
@@ -1186,6 +1204,7 @@
   });
 
   $('btn-reset-usage').addEventListener('click', async () => {
+    if (!window.confirm('Reset recorded data usage counters?')) return;
     if (hasKsu) {
       const res = await ksuExec(`sh ${CTL} stats`);
       try {

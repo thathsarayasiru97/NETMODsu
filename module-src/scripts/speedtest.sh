@@ -90,11 +90,11 @@ run_dl_probe() {
   : > "$DL_ERR"
   if [ -n "$T_RANGE" ]; then
     T_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null \
-      --connect-timeout 8 --max-time 15 --range "$T_RANGE" \
+      --connect-timeout 8 --max-time 10 --range "$T_RANGE" \
       -w "%{http_code} %{speed_download} %{size_download}" "$T_URL" 2>"$DL_ERR")
   else
     T_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null \
-      --connect-timeout 8 --max-time 15 \
+      --connect-timeout 8 --max-time 10 \
       -w "%{http_code} %{speed_download} %{size_download}" "$T_URL" 2>"$DL_ERR")
   fi
   T_RC=$?
@@ -130,9 +130,9 @@ run_dl_probe() {
   return 1
 }
 
-if ! run_dl_probe "https://speed.cloudflare.com/__down?bytes=5000000" ""; then
-  if ! run_dl_probe "https://proof.ovh.net/files/10Mb.dat" ""; then
-    run_dl_probe "https://dl.google.com/android/repository/platform-tools-latest-linux.zip" "0-10485759" || true
+if ! run_dl_probe "https://speed.cloudflare.com/__down?bytes=50000000" ""; then
+  if ! run_dl_probe "https://proof.ovh.net/files/100Mb.dat" ""; then
+    run_dl_probe "https://dl.google.com/android/repository/platform-tools-latest-linux.zip" "0-52428800" || true
   fi
 fi
 
@@ -145,11 +145,11 @@ if [ "${DL_BYTES:-0}" -lt 100000 ] && [ "${BEST_BYTES:-0}" -gt 0 ]; then
   DL_RC_USED="$BEST_RC"
 fi
 
-# Phase 3: Upload test (4 MB max 15s)
+# Phase 3: Upload test (~8MB chunk, target ~5s burst)
 write_speed "{\"status\":\"running\",\"phase\":\"upload\",\"progress\":72,\"ping_ms\":$PING_MS,\"jitter_ms\":$JITTER_MS,\"download_mbps\":$DL_MBPS}"
-dd if=/dev/zero of="$UP_TMP" bs=65536 count=64 2>/dev/null
+dd if=/dev/zero of="$UP_TMP" bs=65536 count=128 2>/dev/null
 : > "$UL_ERR"
-UL_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null --connect-timeout 8 --max-time 15 \
+UL_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null --connect-timeout 8 --max-time 7 \
   -w "%{http_code} %{speed_upload} %{size_upload}" \
   -X POST --data-binary "@$UP_TMP" \
   "https://speed.cloudflare.com/__up" 2>"$UL_ERR")
