@@ -703,5 +703,116 @@
     showToast('Logs cleared');
   });
 
+  // Debug Report Export & Device Folder Browser
+  let pickerDir = '/sdcard';
+
+  async function loadFolder(dir) {
+    pickerDir = (dir || '/sdcard').replace(/\/+$/, '') || '/';
+    $('picker-path').textContent = pickerDir;
+    const list = $('folder-list');
+    list.innerHTML = '';
+
+    let dirs = [];
+    if (!hasKsu) {
+      dirs = pickerDir === '/sdcard' ? ['Download', 'Documents', 'NETMODsu'] : ['Logs'];
+    } else {
+      const res = await ksuExec(`sh ${CTL} list-dirs-b64 '${toBase64(pickerDir)}'`);
+      dirs = (res.stdout || '').split('\n').map((s) => s.trim()).filter(Boolean);
+    }
+
+    if (dirs.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'm3-body-sm';
+      empty.textContent = 'No subfolders here';
+      list.appendChild(empty);
+      return;
+    }
+
+    dirs.forEach((name) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'folder-row';
+      btn.innerHTML = `<span class="truncate">/${escapeHtml(name)}</span><span style="opacity:0.6">Open</span>`;
+      btn.addEventListener('click', () => {
+        const next = (pickerDir === '/' ? '' : pickerDir) + '/' + name;
+        loadFolder(next);
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  $('btn-browse-folder').addEventListener('click', () => {
+    const startDir = $('debug-folder').value.trim() || '/sdcard';
+    $('folder-picker').classList.remove('hidden');
+    loadFolder(startDir);
+  });
+
+  $('btn-folder-up').addEventListener('click', () => {
+    if (pickerDir === '/' || pickerDir === '/sdcard') {
+      loadFolder('/sdcard');
+      return;
+    }
+    const idx = pickerDir.lastIndexOf('/');
+    loadFolder(idx > 0 ? pickerDir.slice(0, idx) : '/');
+  });
+
+  document.querySelectorAll('.folder-quick').forEach((btn) => {
+    btn.addEventListener('click', () => loadFolder(btn.dataset.dir));
+  });
+
+  $('btn-select-folder').addEventListener('click', () => {
+    $('debug-folder').value = pickerDir;
+    $('folder-picker').classList.add('hidden');
+    showToast('Folder selected: ' + pickerDir);
+  });
+
+  $('btn-close-folder').addEventListener('click', () => {
+    $('folder-picker').classList.add('hidden');
+  });
+
+  $('btn-export-debug').addEventListener('click', async () => {
+    const targetDir = $('debug-folder').value.trim() || '/sdcard/Download';
+    const btn = $('btn-export-debug');
+    const statusEl = $('debug-export-status');
+    btn.disabled = true;
+    btn.textContent = 'Collecting...';
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = 'Running diagnostics and saving report...';
+
+    if (!hasKsu) {
+      const sample = 'NETMODsu Debug Report (Preview)\nTarget folder: ' + targetDir + '\nMode: ' + state.settings.mode + '\n';
+      const blob = new Blob([sample], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'netmodsu-debug-preview.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+      btn.disabled = false;
+      btn.textContent = 'Save Debug Log (.txt)';
+      statusEl.textContent = 'Downloaded netmodsu-debug-preview.txt';
+      return;
+    }
+
+    const res = await ksuExec(`sh ${CTL} collect-debug-b64 '${toBase64(targetDir)}'`);
+    btn.disabled = false;
+    btn.textContent = 'Save Debug Log (.txt)';
+
+    try {
+      const d = JSON.parse((res.stdout || '').trim());
+      if (d.ok) {
+        const kb = (Number(d.bytes || 0) / 1024).toFixed(1);
+        statusEl.textContent = 'Saved: ' + d.file + ' (' + kb + ' KB)';
+        showToast('Debug report saved');
+      } else {
+        statusEl.textContent = 'Failed: ' + (d.error || 'Unknown error');
+        showToast(d.error || 'Export failed');
+      }
+    } catch (_) {
+      statusEl.textContent = 'Failed: ' + (res.stdout || res.stderr || 'Script error');
+      showToast('Export failed');
+    }
+  });
+
   loadAll();
 })();

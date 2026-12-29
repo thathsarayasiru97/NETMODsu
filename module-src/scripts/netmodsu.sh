@@ -195,6 +195,29 @@ case "$1" in
     : > "$XRAY_LOG"
     printf '{"ok":true}\n'
     ;;
+  list-dirs-b64)
+    DIR_B64="$2"
+    TARGET_DIR="/sdcard"
+    if [ -n "$DIR_B64" ]; then
+      DECODED=$(printf '%s' "$DIR_B64" | decode_b64)
+      [ -n "$DECODED" ] && TARGET_DIR="$DECODED"
+    fi
+    [ -d "$TARGET_DIR" ] || TARGET_DIR="/sdcard"
+    for ITEM in "$TARGET_DIR"/*; do
+      if [ -d "$ITEM" ]; then
+        basename "$ITEM"
+      fi
+    done 2>/dev/null | sort
+    ;;
+  collect-debug-b64)
+    DIR_B64="$2"
+    TARGET_DIR="/sdcard/Download"
+    if [ -n "$DIR_B64" ]; then
+      DECODED=$(printf '%s' "$DIR_B64" | decode_b64)
+      [ -n "$DECODED" ] && TARGET_DIR="$DECODED"
+    fi
+    sh "$SCRIPT_DIR/collect_debug.sh" "$TARGET_DIR"
+    ;;
   ping)
     shift
     sh "$SCRIPT_DIR/ping.sh" "$@"
@@ -208,7 +231,7 @@ case "$1" in
     sh "$SCRIPT_DIR/speedtest.sh" "$@"
     ;;
   *)
-    echo "Usage: $0 {start|stop|restart|sync|status|set-state|ping|speedtest|speedtest-bg|logs}"
+    echo "Usage: $0 {start|stop|restart|sync|status|set-state|ping|speedtest|speedtest-bg|collect-debug-b64|list-dirs-b64|logs}"
     exit 1
     ;;
 esac

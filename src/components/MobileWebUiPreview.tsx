@@ -108,6 +108,9 @@ export function MobileWebUiPreview({
   const [draftUri, setDraftUri] = useState('');
   const [previewNotice, setPreviewNotice] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const [debugDir, setDebugDir] = useState('/sdcard/Download');
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
+  const [debugExportMsg, setDebugExportMsg] = useState<string | null>(null);
 
   const isTunnelActive =
     enabled && (settings.mode === 'always' || (settings.mode === 'mobile_only' && simNetwork === 'mobile'));
@@ -641,6 +644,67 @@ export function MobileWebUiPreview({
                 >
                   {copiedCmd ? 'Copied' : 'Copy Root Command'}
                 </button>
+              </div>
+
+              <div className="rounded-[22px] p-4 bg-[#EFF3FA] dark:bg-[#181C22] border border-[#C3C7CF]/60 dark:border-[#43474E]/60 space-y-2.5">
+                <div className="text-sm font-semibold">Debug Report Export (.txt)</div>
+                <div className="text-xs text-[#43474E] dark:text-[#C3C7CF]">
+                  Collects routes, iptables, sanitized config, curl probes, and logs into a .txt file.
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={debugDir}
+                    onChange={(e) => setDebugDir(e.target.value)}
+                    aria-label="Destination folder"
+                    className="flex-1 min-w-0 rounded-xl border border-[#73777F] dark:border-[#43474E] bg-[#F7F9FC] dark:bg-[#101318] px-3 py-2 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowFolderPicker(!showFolderPicker)}
+                    className="min-h-[38px] px-3.5 rounded-full border border-[#73777F] text-[#0B57D0] dark:text-[#A8C7FA] text-xs font-semibold whitespace-nowrap"
+                  >
+                    Browse
+                  </button>
+                </div>
+
+                {showFolderPicker && (
+                  <div className="rounded-2xl bg-[#E9EEF6] dark:bg-[#1F242C] p-3 space-y-2 border border-[#C3C7CF]/60 dark:border-[#43474E]/60">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {['/sdcard/Download', '/sdcard/Documents', '/sdcard/NETMODsu'].map((dir) => (
+                        <button
+                          key={dir}
+                          type="button"
+                          onClick={() => {
+                            setDebugDir(dir);
+                            setShowFolderPicker(false);
+                            showNotice(`Selected ${dir}`);
+                          }}
+                          className="min-h-[32px] px-3 rounded-full bg-[#C2E7FF] text-[#001D35] dark:bg-[#004A77] dark:text-[#C2E7FF] text-[11px] font-semibold"
+                        >
+                          {dir.replace('/sdcard/', '')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                    setDebugExportMsg(`Saved: ${debugDir}/netmodsu-debug-${ts}.txt (14.2 KB)`);
+                    showNotice('Debug report saved');
+                  }}
+                  className="min-h-[40px] px-4 rounded-full bg-[#0B57D0] text-white dark:bg-[#A8C7FA] dark:text-[#062E6F] text-xs font-semibold"
+                >
+                  Save Debug Log (.txt)
+                </button>
+                {debugExportMsg && (
+                  <div className="text-[11px] font-mono text-[#146C2E] dark:text-[#6DD58C] break-all">
+                    {debugExportMsg}
+                  </div>
+                )}
               </div>
             </>
           )}

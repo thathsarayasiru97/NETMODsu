@@ -239,6 +239,35 @@
           </div>
 
           <div class="m3-card">
+            <h2 class="m3-title-md">Debug Report Export (.txt)</h2>
+            <p class="m3-body-sm">Collects device info, routes, iptables, sanitized config, curl probes, and logs into a single .txt file.</p>
+            <div class="folder-input-row">
+              <input id="debug-folder" class="m3-input" type="text" value="/sdcard/Download" aria-label="Destination folder" />
+              <button id="btn-browse-folder" class="m3-btn m3-btn-outlined" type="button">Browse</button>
+            </div>
+            <div id="folder-picker" class="folder-picker hidden">
+              <div class="folder-picker-head">
+                <span id="picker-path" class="code-box truncate">/sdcard</span>
+                <button id="btn-folder-up" class="m3-btn m3-btn-outlined" type="button">Up</button>
+              </div>
+              <div class="folder-quick-row">
+                <button class="m3-btn m3-btn-tonal folder-quick" type="button" data-dir="/sdcard/Download">Download</button>
+                <button class="m3-btn m3-btn-tonal folder-quick" type="button" data-dir="/sdcard/Documents">Documents</button>
+                <button class="m3-btn m3-btn-tonal folder-quick" type="button" data-dir="/sdcard">Internal</button>
+              </div>
+              <div id="folder-list" class="apps-list"></div>
+              <div class="btn-row">
+                <button id="btn-select-folder" class="m3-btn m3-btn-filled" type="button">Use This Folder</button>
+                <button id="btn-close-folder" class="m3-btn m3-btn-outlined" type="button">Cancel</button>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button id="btn-export-debug" class="m3-btn m3-btn-filled" type="button">Save Debug Log (.txt)</button>
+            </div>
+            <div id="debug-export-status" class="m3-body-sm hidden"></div>
+          </div>
+
+          <div class="m3-card">
             <div class="card-header-row">
               <h2 class="m3-title-md">Module &amp; Xray Logs</h2>
               <div class="btn-row-compact">

@@ -662,6 +662,65 @@ html, body {
   word-break: break-word;
 }
 
+.folder-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.folder-input-row .m3-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.folder-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-picker-head .code-box {
+  flex: 1;
+  background: var(--md-surface);
+}
+
+.folder-quick-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.folder-quick-row .m3-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.78rem;
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 12px;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+}
+
 /* M3 Bottom Navigation Bar */
 .m3-nav-bar {
   position: fixed;

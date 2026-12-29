@@ -46,18 +46,23 @@ if ! is_config_ready && [ "$TEST_PORT" = "10808" ]; then
   exit 1
 fi
 
+ERR_FILE="$DATA_DIR/.ping_err.$$"
 RES=$("$CURL_BIN" --socks5-hostname "127.0.0.1:$TEST_PORT" \
-  -s -o /dev/null --connect-timeout 5 --max-time 8 \
+  -sS -o /dev/null --connect-timeout 5 --max-time 8 \
   -w "%{http_code} %{time_connect} %{time_starttransfer} %{time_total}" \
-  "$PING_URL" 2>/dev/null)
+  "$PING_URL" 2>"$ERR_FILE")
+CURL_EC=$?
+CURL_ERR=$(tr '\n\r' '  ' < "$ERR_FILE" 2>/dev/null | sed 's/"/\\"/g' | cut -c 1-140)
+rm -f "$ERR_FILE"
 
 CODE=$(printf '%s' "$RES" | awk '{print $1}')
 CONNECT_MS=$(printf '%s' "$RES" | awk '{printf "%d", ($2 * 1000) + 0.5}')
 TTFB_MS=$(printf '%s' "$RES" | awk '{printf "%d", ($3 * 1000) + 0.5}')
 TOTAL_MS=$(printf '%s' "$RES" | awk '{printf "%d", ($4 * 1000) + 0.5}')
 
-if [ -z "$CODE" ] || [ "$CODE" = "000" ]; then
-  printf '{"ok":false,"error":"Connection timed out or handshake failed","http_code":0}\n'
+if [ "$CURL_EC" -ne 0 ] || [ -z "$CODE" ] || [ "$CODE" = "000" ]; then
+  MSG="curl($CURL_EC): ${CURL_ERR:-Connection timed out or handshake failed}"
+  printf '{"ok":false,"error":"%s","http_code":%s,"curl_exit":%s}\n' "$MSG" "${CODE:-0}" "$CURL_EC"
   exit 1
 fi
 
