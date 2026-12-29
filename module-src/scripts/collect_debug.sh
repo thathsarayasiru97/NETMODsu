@@ -111,6 +111,9 @@ mask_secrets() {
   dumpsys connectivity 2>/dev/null | grep -E 'DnsAddresses|LinkAddresses' | head -n 6
   echo "private_dns_mode=$(settings get global private_dns_mode 2>/dev/null)"
   echo "private_dns_specifier=$(settings get global private_dns_specifier 2>/dev/null)"
+  echo "--- sysctl & local addrs ---"
+  echo "fwmark_reflect=$(cat /proc/sys/net/ipv4/fwmark_reflect 2>/dev/null || echo n/a) tcp_fwmark_accept=$(cat /proc/sys/net/ipv4/tcp_fwmark_accept 2>/dev/null || echo n/a) rp_filter_all=$(cat /proc/sys/net/ipv4/conf/all/rp_filter 2>/dev/null || echo n/a) rp_filter_lo=$(cat /proc/sys/net/ipv4/conf/lo/rp_filter 2>/dev/null || echo n/a)"
+  ip -4 addr show 2>&1 | grep -E '^[0-9]+:|inet '
   echo ""
 
   echo "[4b] CARRIER DNS & RUNTIME CONFIG"
@@ -160,8 +163,10 @@ mask_secrets() {
     --socks5-hostname 127.0.0.1:10808 -v -o /dev/null --connect-timeout 6 --max-time 8 "http://cp.cloudflare.com/generate_204"
   run_probe "Probe B: HTTPS 204 via active SOCKS5 (127.0.0.1:10808)" \
     --socks5-hostname 127.0.0.1:10808 -v -o /dev/null --connect-timeout 6 --max-time 8 "https://cp.cloudflare.com/generate_204"
-  run_probe "Probe C: Unmarked HTTPS check (--noproxy '*')" \
-    --noproxy '*' -I --connect-timeout 5 --max-time 6 "https://cp.cloudflare.com/generate_204"
+  run_probe "Probe C: Transparent TPROXY HTTPS check (no proxy, --noproxy '*')" \
+    --noproxy '*' -v -o /dev/null --connect-timeout 6 --max-time 8 "https://cp.cloudflare.com/generate_204"
+  run_probe "Probe C2: Transparent TPROXY HTTP check (no proxy, --noproxy '*')" \
+    --noproxy '*' -v -o /dev/null --connect-timeout 6 --max-time 8 "http://cp.cloudflare.com/generate_204"
   run_probe "Probe D: 1MB download via active SOCKS5 (127.0.0.1:10808)" \
     --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null --connect-timeout 6 --max-time 10 -w "http=%{http_code} speed=%{speed_download}B/s bytes=%{size_download}\n" "https://speed.cloudflare.com/__down?bytes=1000000"
   echo ""

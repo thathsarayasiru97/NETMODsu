@@ -40,7 +40,11 @@ sync_state() {
     fi
   fi
 
-  CUR_KEY="${SHOULD_PROXY}_${NET_TYPE}_${MODE}_${ENABLED}"
+  DEV_IP=""
+  if [ -n "$IFACE" ] && [ "$IFACE" != "none" ]; then
+    DEV_IP=$(ip -4 addr show dev "$IFACE" 2>/dev/null | awk '/inet /{sub(/\/.*/, "", $2); print $2; exit}')
+  fi
+  CUR_KEY="${SHOULD_PROXY}_${NET_TYPE}_${MODE}_${ENABLED}_${DEV_IP}"
   if [ "$SHOULD_PROXY" = "true" ]; then
     CUR_DNS=$(get_carrier_dns)
     OLD_DNS=$(cat "$RUNTIME_DNS_FILE" 2>/dev/null)
