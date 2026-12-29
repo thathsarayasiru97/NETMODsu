@@ -106,10 +106,13 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
   };
   if (flow) outboundSettings.flow = flow;
 
+  const XRAY_MARK = 33554432; // 0x02000000 (Android reserved fwmark bit 25; preserves netId bits 0-15)
+  const isIpLiteral = /^(\d{1,3}\.){3}\d{1,3}$/.test(host) || host.includes(':');
+
   const streamSettings: Record<string, unknown> = {
     network: network === 'http' ? 'xhttp' : network,
     security,
-    sockopt: { mark: 255 },
+    sockopt: { mark: XRAY_MARK },
   };
 
   if (security === 'tls') {
@@ -160,6 +163,15 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
     };
   }
 
+  const dnsServers = isIpLiteral
+    ? ['https://1.1.1.1/dns-query', '8.8.8.8']
+    : [
+        { address: '1.1.1.1', port: 53, domains: [`full:${host}`] },
+        { address: '8.8.8.8', port: 53, domains: [`full:${host}`] },
+        'https://1.1.1.1/dns-query',
+        '8.8.8.8',
+      ];
+
   const config = {
     log: {
       access: 'none',
@@ -167,7 +179,9 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
       loglevel: 'warning',
     },
     dns: {
-      servers: ['https+local://1.1.1.1/dns-query', '1.1.1.1', '8.8.8.8'],
+      tag: 'dns-in',
+      queryStrategy: 'UseIPv4',
+      servers: dnsServers,
     },
     inbounds: [
       {
@@ -197,21 +211,19 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
       {
         tag: 'direct',
         protocol: 'freedom',
-        streamSettings: { sockopt: { mark: 255 } },
+        streamSettings: { sockopt: { mark: XRAY_MARK } },
       },
       {
         tag: 'dns-out',
         protocol: 'dns',
-        streamSettings: { sockopt: { mark: 255 } },
-      },
-      {
-        tag: 'block',
-        protocol: 'blackhole',
+        streamSettings: { sockopt: { mark: XRAY_MARK } },
       },
     ],
     routing: {
-      domainStrategy: 'IPIfNonMatch',
+      domainStrategy: 'AsIs',
       rules: [
+        { type: 'field', inboundTag: ['dns-in'], network: 'udp', port: 53, outboundTag: 'direct' },
+        { type: 'field', inboundTag: ['dns-in'], network: 'tcp', port: 443, outboundTag: 'proxy' },
         { type: 'field', inboundTag: ['tproxy-in'], port: 53, outboundTag: 'dns-out' },
         { type: 'field', ip: ['geoip:private'], outboundTag: 'direct' },
         { type: 'field', outboundTag: 'proxy', network: 'tcp,udp' },
@@ -235,13 +247,15 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
 }
 
 export function migrateVlessConfig(config: Record<string, unknown>): boolean {
+  const XRAY_MARK = 33554432;
   const outbounds = config?.outbounds;
   if (!Array.isArray(outbounds)) return false;
   let changed = false;
+  let serverHost = '';
+
   for (const ob of outbounds) {
+    if (!ob || typeof ob !== 'object') continue;
     if (
-      ob &&
-      typeof ob === 'object' &&
       ob.protocol === 'vless' &&
       ob.settings &&
       typeof ob.settings === 'object' &&
@@ -260,6 +274,87 @@ export function migrateVlessConfig(config: Record<string, unknown>): boolean {
       ob.settings = flat;
       changed = true;
     }
+    if (ob.protocol === 'vless' && ob.settings && typeof (ob.settings as Record<string, unknown>).address === 'string') {
+      serverHost = (ob.settings as Record<string, unknown>).address as string;
+    }
+    if (ob.tag === 'proxy' || ob.tag === 'direct' || ob.tag === 'dns-out') {
+      const stream = (ob.streamSettings && typeof ob.streamSettings === 'object'
+        ? ob.streamSettings
+        : {}) as Record<string, unknown>;
+      const sockopt = (stream.sockopt && typeof stream.sockopt === 'object'
+        ? stream.sockopt
+        : {}) as Record<string, unknown>;
+      if (sockopt.mark === 255 || sockopt.mark == null) {
+        sockopt.mark = XRAY_MARK;
+        stream.sockopt = sockopt;
+        ob.streamSettings = stream;
+        changed = true;
+      }
+    }
   }
+
+  const isIpLiteral = !serverHost || /^(\d{1,3}\.){3}\d{1,3}$/.test(serverHost) || serverHost.includes(':');
+  const dns = config.dns as Record<string, unknown> | undefined;
+  const dnsHasLegacyLocal =
+    dns &&
+    Array.isArray(dns.servers) &&
+    dns.servers.some((s) => typeof s === 'string' && s.startsWith('https+local://'));
+
+  if (!dns || !dns.tag || dnsHasLegacyLocal) {
+    config.dns = {
+      tag: 'dns-in',
+      queryStrategy: 'UseIPv4',
+      servers: isIpLiteral
+        ? ['https://1.1.1.1/dns-query', '8.8.8.8']
+        : [
+            { address: '1.1.1.1', port: 53, domains: [`full:${serverHost}`] },
+            { address: '8.8.8.8', port: 53, domains: [`full:${serverHost}`] },
+            'https://1.1.1.1/dns-query',
+            '8.8.8.8',
+          ],
+    };
+    changed = true;
+  }
+
+  const routing = config.routing as Record<string, unknown> | undefined;
+  if (routing) {
+    if (routing.domainStrategy === 'IPIfNonMatch') {
+      routing.domainStrategy = 'AsIs';
+      changed = true;
+    }
+    if (Array.isArray(routing.rules)) {
+      const hasDnsInRule = routing.rules.some(
+        (r) =>
+          r &&
+          typeof r === 'object' &&
+          Array.isArray((r as Record<string, unknown>).inboundTag) &&
+          ((r as Record<string, unknown>).inboundTag as unknown[]).includes('dns-in')
+      );
+      if (!hasDnsInRule) {
+        routing.rules.unshift(
+          { type: 'field', inboundTag: ['dns-in'], network: 'udp', port: 53, outboundTag: 'direct' },
+          { type: 'field', inboundTag: ['dns-in'], network: 'tcp', port: 443, outboundTag: 'proxy' }
+        );
+        changed = true;
+      }
+    }
+  }
+
+  const blockUsed =
+    routing &&
+    Array.isArray(routing.rules) &&
+    routing.rules.some(
+      (r) => r && typeof r === 'object' && (r as Record<string, unknown>).outboundTag === 'block'
+    );
+  if (!blockUsed) {
+    const filtered = outbounds.filter(
+      (ob) => !(ob && typeof ob === 'object' && ob.protocol === 'blackhole' && ob.tag === 'block')
+    );
+    if (filtered.length !== outbounds.length) {
+      config.outbounds = filtered;
+      changed = true;
+    }
+  }
+
   return changed;
 }

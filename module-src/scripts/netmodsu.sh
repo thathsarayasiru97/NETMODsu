@@ -15,7 +15,10 @@ start_xray() {
     log_msg "Xray config not yet configured; waiting for user profile"
     return 0
   fi
-  nohup "$XRAY_BIN" run -c "$CONFIG_FILE" >/dev/null 2>>"$XRAY_LOG" &
+  if grep -Eq '"mark"[[:space:]]*:[[:space:]]*255|https\+local://' "$CONFIG_FILE" 2>/dev/null; then
+    log_msg "WARN: config.json uses legacy mark 255 or https+local DNS; open WebUI to auto-upgrade"
+  fi
+  nohup "$XRAY_BIN" run -format json -c "$CONFIG_FILE" >/dev/null 2>>"$XRAY_LOG" &
   echo $! > "$XRAY_PID"
   sleep 1
   if is_pid_running "$XRAY_PID"; then

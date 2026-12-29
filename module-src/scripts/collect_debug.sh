@@ -58,8 +58,12 @@ fi
 
   echo "[4] NETWORK, ROUTES & DNS"
   echo "net_info: $(get_network_info)"
-  echo "--- ip route get 1.1.1.1 ---"
+  echo "--- ip route get 1.1.1.1 (unmarked) ---"
   ip route get 1.1.1.1 2>&1
+  echo "--- ip route get 1.1.1.1 mark 0x02000000 (xray bypass) ---"
+  ip route get 1.1.1.1 mark 0x02000000 2>&1
+  echo "--- ip route get 1.1.1.1 mark 0x04000000 (tproxy) ---"
+  ip route get 1.1.1.1 mark 0x04000000 2>&1
   echo "--- ip -6 route get 2606:4700:4700::1111 ---"
   ip -6 route get 2606:4700:4700::1111 2>&1
   echo "--- ip route ---"
@@ -68,7 +72,9 @@ fi
   ip rule show 2>&1
   echo "--- table 100 ---"
   ip route show table 100 2>&1
-  echo "--- private dns ---"
+  echo "--- carrier & private dns ---"
+  echo "net.dns1=$(getprop net.dns1 2>/dev/null) net.dns2=$(getprop net.dns2 2>/dev/null)"
+  dumpsys connectivity 2>/dev/null | grep -E 'DnsAddresses|LinkAddresses' | head -n 6
   echo "private_dns_mode=$(settings get global private_dns_mode 2>/dev/null)"
   echo "private_dns_specifier=$(settings get global private_dns_specifier 2>/dev/null)"
   echo ""

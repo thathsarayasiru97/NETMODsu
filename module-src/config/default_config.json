@@ -5,8 +5,10 @@
     "loglevel": "warning"
   },
   "dns": {
+    "tag": "dns-in",
+    "queryStrategy": "UseIPv4",
     "servers": [
-      "https+local://1.1.1.1/dns-query",
+      "https://1.1.1.1/dns-query",
       "1.1.1.1",
       "8.8.8.8"
     ]
@@ -56,7 +58,7 @@
         "network": "ws",
         "security": "tls",
         "sockopt": {
-          "mark": 255
+          "mark": 33554432
         }
       }
     },
@@ -65,7 +67,7 @@
       "protocol": "freedom",
       "streamSettings": {
         "sockopt": {
-          "mark": 255
+          "mark": 33554432
         }
       }
     },
@@ -74,18 +76,28 @@
       "protocol": "dns",
       "streamSettings": {
         "sockopt": {
-          "mark": 255
+          "mark": 33554432
         }
       }
-    },
-    {
-      "tag": "block",
-      "protocol": "blackhole"
     }
   ],
   "routing": {
-    "domainStrategy": "IPIfNonMatch",
+    "domainStrategy": "AsIs",
     "rules": [
+      {
+        "type": "field",
+        "inboundTag": ["dns-in"],
+        "network": "udp",
+        "port": 53,
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "inboundTag": ["dns-in"],
+        "network": "tcp",
+        "port": 443,
+        "outboundTag": "proxy"
+      },
       {
         "type": "field",
         "inboundTag": ["tproxy-in"],

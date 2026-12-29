@@ -106,10 +106,13 @@
     };
     if (flow) outboundSettings.flow = flow;
 
+    const XRAY_MARK = 33554432; // 0x02000000 (Android reserved fwmark bit 25; keeps netId bits 0-15 intact)
+    const isIpLiteral = /^(\d{1,3}\.){3}\d{1,3}$/.test(host) || host.includes(':');
+
     const streamSettings = {
       network: network === 'http' ? 'xhttp' : network,
       security: security,
-      sockopt: { mark: 255 }
+      sockopt: { mark: XRAY_MARK }
     };
 
     if (security === 'tls') {
@@ -159,9 +162,22 @@
       };
     }
 
+    const dnsServers = isIpLiteral
+      ? ['https://1.1.1.1/dns-query', '8.8.8.8']
+      : [
+          { address: '1.1.1.1', port: 53, domains: ['full:' + host] },
+          { address: '8.8.8.8', port: 53, domains: ['full:' + host] },
+          'https://1.1.1.1/dns-query',
+          '8.8.8.8'
+        ];
+
     const xrayConfig = {
       log: { access: 'none', error: DATA_DIR + '/xray.log', loglevel: 'warning' },
-      dns: { servers: ['https+local://1.1.1.1/dns-query', '1.1.1.1', '8.8.8.8'] },
+      dns: {
+        tag: 'dns-in',
+        queryStrategy: 'UseIPv4',
+        servers: dnsServers
+      },
       inbounds: [
         {
           tag: 'socks-in',
@@ -187,13 +203,14 @@
           settings: outboundSettings,
           streamSettings: streamSettings
         },
-        { tag: 'direct', protocol: 'freedom', streamSettings: { sockopt: { mark: 255 } } },
-        { tag: 'dns-out', protocol: 'dns', streamSettings: { sockopt: { mark: 255 } } },
-        { tag: 'block', protocol: 'blackhole' }
+        { tag: 'direct', protocol: 'freedom', streamSettings: { sockopt: { mark: XRAY_MARK } } },
+        { tag: 'dns-out', protocol: 'dns', streamSettings: { sockopt: { mark: XRAY_MARK } } }
       ],
       routing: {
-        domainStrategy: 'IPIfNonMatch',
+        domainStrategy: 'AsIs',
         rules: [
+          { type: 'field', inboundTag: ['dns-in'], network: 'udp', port: 53, outboundTag: 'direct' },
+          { type: 'field', inboundTag: ['dns-in'], network: 'tcp', port: 443, outboundTag: 'proxy' },
           { type: 'field', inboundTag: ['tproxy-in'], port: 53, outboundTag: 'dns-out' },
           { type: 'field', ip: ['geoip:private'], outboundTag: 'direct' },
           { type: 'field', outboundTag: 'proxy', network: 'tcp,udp' }
@@ -216,9 +233,13 @@
 
   function migrateVlessConfig(cfg) {
     if (!cfg || !Array.isArray(cfg.outbounds)) return false;
+    const XRAY_MARK = 33554432; // 0x02000000
     let changed = false;
+    let serverHost = '';
+
     cfg.outbounds.forEach((ob) => {
-      if (ob && ob.protocol === 'vless' && ob.settings && Array.isArray(ob.settings.vnext) && ob.settings.vnext[0]) {
+      if (!ob || typeof ob !== 'object') return;
+      if (ob.protocol === 'vless' && ob.settings && Array.isArray(ob.settings.vnext) && ob.settings.vnext[0]) {
         const v = ob.settings.vnext[0];
         const u = Array.isArray(v.users) && v.users[0] ? v.users[0] : {};
         const flat = {
@@ -231,7 +252,65 @@
         ob.settings = flat;
         changed = true;
       }
+      if (ob.protocol === 'vless' && ob.settings && typeof ob.settings.address === 'string') {
+        serverHost = ob.settings.address;
+      }
+      if (ob.tag === 'proxy' || ob.tag === 'direct' || ob.tag === 'dns-out') {
+        ob.streamSettings = ob.streamSettings || {};
+        ob.streamSettings.sockopt = ob.streamSettings.sockopt || {};
+        if (ob.streamSettings.sockopt.mark === 255 || ob.streamSettings.sockopt.mark == null) {
+          ob.streamSettings.sockopt.mark = XRAY_MARK;
+          changed = true;
+        }
+      }
     });
+
+    const isIpLiteral = !serverHost || /^(\d{1,3}\.){3}\d{1,3}$/.test(serverHost) || serverHost.includes(':');
+    const dnsHasLegacyLocal = cfg.dns && Array.isArray(cfg.dns.servers) &&
+      cfg.dns.servers.some((s) => typeof s === 'string' && s.indexOf('https+local://') === 0);
+    if (!cfg.dns || !cfg.dns.tag || dnsHasLegacyLocal) {
+      cfg.dns = {
+        tag: 'dns-in',
+        queryStrategy: 'UseIPv4',
+        servers: isIpLiteral
+          ? ['https://1.1.1.1/dns-query', '8.8.8.8']
+          : [
+              { address: '1.1.1.1', port: 53, domains: ['full:' + serverHost] },
+              { address: '8.8.8.8', port: 53, domains: ['full:' + serverHost] },
+              'https://1.1.1.1/dns-query',
+              '8.8.8.8'
+            ]
+      };
+      changed = true;
+    }
+
+    if (cfg.routing) {
+      if (cfg.routing.domainStrategy === 'IPIfNonMatch') {
+        cfg.routing.domainStrategy = 'AsIs';
+        changed = true;
+      }
+      if (Array.isArray(cfg.routing.rules)) {
+        const hasDnsInRule = cfg.routing.rules.some(
+          (r) => r && Array.isArray(r.inboundTag) && r.inboundTag.indexOf('dns-in') !== -1
+        );
+        if (!hasDnsInRule) {
+          cfg.routing.rules.unshift(
+            { type: 'field', inboundTag: ['dns-in'], network: 'udp', port: 53, outboundTag: 'direct' },
+            { type: 'field', inboundTag: ['dns-in'], network: 'tcp', port: 443, outboundTag: 'proxy' }
+          );
+          changed = true;
+        }
+      }
+    }
+
+    const blockUsed = cfg.routing && Array.isArray(cfg.routing.rules) &&
+      cfg.routing.rules.some((r) => r && r.outboundTag === 'block');
+    if (!blockUsed) {
+      const before = cfg.outbounds.length;
+      cfg.outbounds = cfg.outbounds.filter((ob) => !(ob && ob.protocol === 'blackhole' && ob.tag === 'block'));
+      if (cfg.outbounds.length !== before) changed = true;
+    }
+
     return changed;
   }
 
@@ -389,6 +468,17 @@
     if (migratedAny && hasKsu) {
       const payload = JSON.stringify({ activeId: state.activeProfileId, profiles: state.profiles });
       await ksuExec(`sh ${CTL} save-profiles-b64 '${toBase64(payload)}'`);
+      const activeProf = state.profiles.find((p) => p.id === state.activeProfileId);
+      if (activeProf && activeProf.config) {
+        const cfgB64 = toBase64(JSON.stringify(activeProf.config));
+        await ksuExec(`sh ${CTL} save-profile-cfg-b64 '${activeProf.id}' '${cfgB64}'`);
+        const applyRes = await ksuExec(`sh ${CTL} save-config-b64 '${cfgB64}'`);
+        if (applyRes.errno === 0) {
+          const st2 = await ksuExec(`sh ${CTL} status`);
+          try { state.runtime = JSON.parse(st2.stdout.trim()); } catch (_) {}
+          showToast('Upgraded active profile DNS & routing');
+        }
+      }
     }
 
     state.bypassUids = new Set((bypRes.stdout || '').split(/\s+/).map((x) => x.trim()).filter(Boolean));
