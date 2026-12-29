@@ -356,6 +356,21 @@ export default function App() {
                     className="h-4 w-4 accent-[#0B57D0]"
                   />
                 </label>
+
+                <label className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3 cursor-pointer sm:col-span-2">
+                  <div>
+                    <div className="text-sm font-medium">Auto-Heal Tunnel</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      Check tunnel every 90s when idle and auto-reload Xray if stalled
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.health_check}
+                    onChange={(e) => updateSettings({ health_check: e.target.checked })}
+                    className="h-4 w-4 accent-[#0B57D0]"
+                  />
+                </label>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">

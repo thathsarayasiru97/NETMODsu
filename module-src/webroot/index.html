@@ -65,6 +65,38 @@
             </div>
           </div>
 
+          <!-- Live Tunnel Stats Card -->
+          <div class="m3-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="m3-title-md">Live Tunnel Stats</h2>
+                <p class="m3-body-sm">Xray process &amp; TPROXY packet counters</p>
+              </div>
+              <div class="btn-row-compact">
+                <button id="btn-stats-live" class="m3-btn m3-btn-outlined" type="button" aria-pressed="false">Live</button>
+                <button id="btn-stats-refresh" class="m3-btn m3-btn-tonal" type="button">Refresh</button>
+              </div>
+            </div>
+            <div class="stats-grid">
+              <div class="ping-stat">
+                <span class="metric-label">Uptime</span>
+                <span id="stat-uptime" class="stat-md tabular-nums">--</span>
+              </div>
+              <div class="ping-stat">
+                <span class="metric-label">RAM (RSS)</span>
+                <span id="stat-ram" class="stat-md tabular-nums">--</span>
+              </div>
+              <div class="ping-stat">
+                <span class="metric-label">Sockets</span>
+                <span id="stat-sockets" class="stat-md tabular-nums">--</span>
+              </div>
+              <div class="ping-stat">
+                <span class="metric-label">Proxied Data</span>
+                <span id="stat-traffic" class="stat-md tabular-nums">--</span>
+              </div>
+            </div>
+          </div>
+
           <!-- Routing Mode Segmented Control -->
           <div class="m3-card">
             <div class="card-header">
@@ -86,7 +118,10 @@
                 <h2 class="m3-title-md">Tunnel Latency Check</h2>
                 <p class="m3-body-sm">HTTPS 204 probe through Xray SOCKS5</p>
               </div>
-              <button id="btn-ping-now" class="m3-btn m3-btn-tonal" type="button">Ping Now</button>
+              <div class="btn-row-compact">
+                <button id="btn-reload-xray" class="m3-btn m3-btn-outlined" type="button">Reload</button>
+                <button id="btn-ping-now" class="m3-btn m3-btn-tonal" type="button">Ping Now</button>
+              </div>
             </div>
             <div id="ping-result-box" class="ping-result-grid">
               <div class="ping-stat">
@@ -115,12 +150,13 @@
         <!-- TAB 2: PROFILES -->
         <section id="tab-profiles" class="tab-panel">
           <div class="m3-card">
-            <h2 class="m3-title-md">Import VLESS URI</h2>
-            <p class="m3-body-sm">Supports Reality, XTLS-Vision, TLS, WebSocket, gRPC, and HTTPUpgrade</p>
+            <h2 class="m3-title-md">Import VLESS URI(s)</h2>
+            <p class="m3-body-sm">Paste one or multiple <code>vless://</code> links (one per line). Supports Reality, XTLS-Vision, TLS, WS, gRPC, and HTTPUpgrade.</p>
             <textarea id="vless-input" class="m3-textarea" rows="3" placeholder="vless://uuid@server:443?security=tls&type=ws&path=/ws#MyServer"></textarea>
             <div class="btn-row">
               <button id="btn-import-vless" class="m3-btn m3-btn-filled" type="button">Import &amp; Activate</button>
               <button id="btn-ping-all" class="m3-btn m3-btn-outlined" type="button">Ping All</button>
+              <button id="btn-sort-profiles" class="m3-btn m3-btn-tonal" type="button">Best First</button>
             </div>
           </div>
 
@@ -177,6 +213,18 @@
               <button id="btn-run-speedtest" class="m3-btn m3-btn-filled" type="button">Start Speedtest</button>
             </div>
           </div>
+
+          <div class="m3-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="m3-title-md">Speedtest History</h2>
+                <p id="speed-history-count" class="m3-body-sm">Last 10 runs saved on device</p>
+              </div>
+              <button id="btn-clear-speed-history" class="m3-btn m3-btn-outlined" type="button">Clear</button>
+            </div>
+            <div id="speed-history-chart" class="history-chart"></div>
+            <div id="speed-history-list" class="history-list"></div>
+          </div>
         </section>
 
         <!-- TAB 4: SETTINGS -->
@@ -201,6 +249,15 @@
                 <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
               </button>
             </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Auto-Heal Tunnel</div>
+                <div class="setting-desc">Check tunnel every 90s when idle and reload Xray if stalled</div>
+              </div>
+              <button id="set-healthcheck" class="m3-switch sm" type="button" role="switch" aria-checked="true" aria-label="Auto-heal tunnel">
+                <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+              </button>
+            </div>
             <div class="setting-row column">
               <div class="setting-title">IPv6 Handling</div>
               <div class="m3-segmented" role="group" aria-label="IPv6 mode">
@@ -216,6 +273,14 @@
                 <button class="seg-btn dns-btn" type="button" data-dns="direct">Direct System</button>
               </div>
             </div>
+            <div class="setting-row column">
+              <div class="setting-title">Ping &amp; Health Probe URL</div>
+              <div class="folder-input-row">
+                <input id="set-ping-url" class="m3-input" type="url" value="https://cp.cloudflare.com/generate_204" aria-label="Ping probe URL" />
+                <button id="btn-save-ping-url" class="m3-btn m3-btn-tonal" type="button">Save</button>
+              </div>
+              <div class="setting-desc">Used by Ping Now, Speedtest latency, and the 90s auto-heal check</div>
+            </div>
           </div>
 
           <div class="m3-card">
@@ -229,11 +294,15 @@
             <div class="card-header-row">
               <div>
                 <h2 class="m3-title-md">App Bypass List</h2>
-                <p class="m3-body-sm">Selected apps bypass VLESS (e.g., banking apps)</p>
+                <p id="bypass-count" class="m3-body-sm">Selected apps bypass VLESS (e.g., banking apps)</p>
               </div>
               <button id="btn-load-apps" class="m3-btn m3-btn-outlined" type="button">Load Apps</button>
             </div>
-            <input id="app-search" class="m3-input hidden" type="search" placeholder="Filter package name..." />
+            <div id="apps-tools" class="folder-input-row hidden">
+              <input id="app-search" class="m3-input" type="search" placeholder="Filter package name..." />
+              <button id="btn-apps-selected" class="m3-btn m3-btn-outlined" type="button">Selected</button>
+              <button id="btn-apps-clear" class="m3-btn m3-btn-danger" type="button">Clear</button>
+            </div>
             <div id="apps-list" class="apps-list"></div>
             <button id="btn-save-apps" class="m3-btn m3-btn-filled hidden" type="button">Apply Bypass Rules</button>
           </div>
@@ -261,6 +330,10 @@
                 <button id="btn-close-folder" class="m3-btn m3-btn-outlined" type="button">Cancel</button>
               </div>
             </div>
+            <label class="app-row">
+              <span>Include deep Xray trace (slower, runs extra probes)</span>
+              <input id="debug-include-trace" type="checkbox" />
+            </label>
             <div class="btn-row">
               <button id="btn-export-debug" class="m3-btn m3-btn-filled" type="button">Save Debug Log (.txt)</button>
             </div>
@@ -268,12 +341,41 @@
           </div>
 
           <div class="m3-card">
+            <h2 class="m3-title-md">Backup &amp; Restore (.json)</h2>
+            <p class="m3-body-sm">Export or restore all profiles, settings, and your app bypass list in one file.</p>
+            <div class="folder-input-row">
+              <input id="backup-folder" class="m3-input" type="text" value="/sdcard/Download" aria-label="Backup folder" />
+              <button id="btn-backup-list" class="m3-btn m3-btn-outlined" type="button">Find Backups</button>
+            </div>
+            <div class="btn-row">
+              <button id="btn-export-backup" class="m3-btn m3-btn-filled" type="button">Export Backup</button>
+              <button id="btn-import-backup-file" class="m3-btn m3-btn-tonal" type="button">Import File</button>
+              <input id="backup-file-input" type="file" accept=".json,application/json" class="hidden" />
+            </div>
+            <div id="backup-files-list" class="apps-list hidden"></div>
+            <div id="backup-status" class="m3-body-sm hidden"></div>
+          </div>
+
+          <div class="m3-card">
             <div class="card-header-row">
               <h2 class="m3-title-md">Module &amp; Xray Logs</h2>
               <div class="btn-row-compact">
+                <button id="btn-logs-live" class="m3-btn m3-btn-outlined" type="button" aria-pressed="false">Live</button>
+                <button id="btn-copy-logs" class="m3-btn m3-btn-outlined" type="button">Copy</button>
                 <button id="btn-refresh-logs" class="m3-btn m3-btn-outlined" type="button">Refresh</button>
                 <button id="btn-clear-logs" class="m3-btn m3-btn-outlined" type="button">Clear</button>
               </div>
+            </div>
+            <div class="m3-segmented" role="group" aria-label="Log source">
+              <button class="seg-btn log-src-btn active" type="button" data-logsrc="all">All</button>
+              <button class="seg-btn log-src-btn" type="button" data-logsrc="module">Module</button>
+              <button class="seg-btn log-src-btn" type="button" data-logsrc="xray">Xray</button>
+            </div>
+            <div class="folder-input-row">
+              <input id="logs-search" class="m3-input" type="search" placeholder="Search logs..." aria-label="Search logs" />
+              <button class="m3-btn m3-btn-outlined log-sev-btn active" type="button" data-sev="all">All</button>
+              <button class="m3-btn m3-btn-outlined log-sev-btn" type="button" data-sev="warn">Warn+</button>
+              <button class="m3-btn m3-btn-outlined log-sev-btn" type="button" data-sev="error">Err</button>
             </div>
             <pre id="logs-pre" class="logs-box">Tap Refresh to load device logs.</pre>
           </div>
@@ -307,6 +409,58 @@
           <span class="nav-label">Settings</span>
         </button>
       </nav>
+    </div>
+
+    <!-- Profile Editor Modal -->
+    <div id="profile-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+      <div class="modal-sheet">
+        <div class="card-header-row">
+          <h2 id="editor-title" class="m3-title-md">Edit Profile</h2>
+          <button id="btn-editor-close" class="m3-btn m3-btn-outlined" type="button">Close</button>
+        </div>
+        <div class="editor-grid">
+          <label class="editor-field full">
+            <span class="metric-label">Profile Name</span>
+            <input id="edit-name" class="m3-input" type="text" />
+          </label>
+          <label class="editor-field">
+            <span class="metric-label">Server Host / IP</span>
+            <input id="edit-host" class="m3-input" type="text" />
+          </label>
+          <label class="editor-field">
+            <span class="metric-label">Port</span>
+            <input id="edit-port" class="m3-input" type="number" min="1" max="65535" />
+          </label>
+          <label class="editor-field full">
+            <span class="metric-label">SNI (Server Name)</span>
+            <input id="edit-sni" class="m3-input" type="text" placeholder="e.g. m.tiktok.com" />
+          </label>
+          <label class="editor-field">
+            <span class="metric-label">Host Header</span>
+            <input id="edit-host-hdr" class="m3-input" type="text" placeholder="Optional WS/HTTP host" />
+          </label>
+          <label class="editor-field">
+            <span class="metric-label">Path / Service Name</span>
+            <input id="edit-path" class="m3-input" type="text" placeholder="/ws or grpc service" />
+          </label>
+          <label class="editor-field">
+            <span class="metric-label">TLS Fingerprint</span>
+            <input id="edit-fp" class="m3-input" type="text" placeholder="chrome" />
+          </label>
+          <label class="editor-field">
+            <span class="metric-label">Verify Cert By Name</span>
+            <input id="edit-vcn" class="m3-input" type="text" placeholder="auto or sni,host" />
+          </label>
+          <label class="app-row full">
+            <span>Allow insecure TLS (skip certificate verify)</span>
+            <input id="edit-insecure" type="checkbox" />
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="btn-editor-save" class="m3-btn m3-btn-filled" type="button">Save Changes</button>
+          <button id="btn-editor-cancel" class="m3-btn m3-btn-outlined" type="button">Cancel</button>
+        </div>
+      </div>
     </div>
 
     <div id="toast" class="m3-snackbar" role="status" aria-live="polite"></div>

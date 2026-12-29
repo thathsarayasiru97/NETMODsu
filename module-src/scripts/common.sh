@@ -431,6 +431,12 @@ build_runtime_config() {
         }
       }
 
+      # Inject mobile-friendly idle/handshake timeouts if no policy block is present
+      # (frees stale UDP:443 / QUIC sockets faster to save FDs, RAM, and battery without choking throughput)
+      if (index(out, "\"policy\"") == 0) {
+        sub(/^[ \t\n]*\{/, "{\"policy\":{\"levels\":{\"0\":{\"handshake\":8,\"connIdle\":120,\"uplinkOnly\":2,\"downlinkOnly\":5}}},", out)
+      }
+
       printf "%s", out
     }
   ' "$CONFIG_FILE" > "$TMP_RT" 2>/dev/null

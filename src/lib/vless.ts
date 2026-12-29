@@ -19,6 +19,7 @@ export interface ModuleSettings {
   dns_mode: 'proxy' | 'direct';
   ping_url: string;
   hotspot_proxy: boolean;
+  health_check: boolean;
   theme: 'auto' | 'light' | 'dark';
 }
 
@@ -29,6 +30,7 @@ export const DEFAULT_SETTINGS: ModuleSettings = {
   dns_mode: 'proxy',
   ping_url: 'https://cp.cloudflare.com/generate_204',
   hotspot_proxy: false,
+  health_check: true,
   theme: 'auto',
 };
 
@@ -180,6 +182,11 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
       access: 'none',
       error: '/data/adb/netmodsu/xray.log',
       loglevel: 'warning',
+    },
+    policy: {
+      levels: {
+        '0': { handshake: 8, connIdle: 120, uplinkOnly: 2, downlinkOnly: 5 },
+      },
     },
     dns: {
       tag: 'dns-in',
@@ -400,6 +407,15 @@ export function migrateVlessConfig(config: Record<string, unknown>): boolean {
       config.outbounds = filtered;
       changed = true;
     }
+  }
+
+  if (!config.policy) {
+    config.policy = {
+      levels: {
+        '0': { handshake: 8, connIdle: 120, uplinkOnly: 2, downlinkOnly: 5 },
+      },
+    };
+    changed = true;
   }
 
   return changed;

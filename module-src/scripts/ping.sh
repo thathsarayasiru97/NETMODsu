@@ -17,7 +17,7 @@ for ARG in "$@"; do
       PROF_ID="${ARG#--profile=}"
       if [ "$PROF_ID" != "active" ] && [ -f "$PROFILES_DIR/$PROF_ID.json" ]; then
         TEST_PORT=10899
-        TEMP_CFG="$DATA_DIR/.tmp_ping_cfg.json"
+        TEMP_CFG="$DATA_DIR/.tmp_ping_cfg.$$.json"
         sed 's/"port":[[:space:]]*10808/"port": 10899/g; s/"port":[[:space:]]*12345/"port": 12399/g' "$PROFILES_DIR/$PROF_ID.json" > "$TEMP_CFG"
         "$XRAY_BIN" run -format json -c "$TEMP_CFG" >/dev/null 2>&1 &
         TEMP_PID=$!
@@ -36,7 +36,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [ "$TEST_PORT" = "10808" ] && ! is_pid_running "$XRAY_PID"; then
+if [ "$TEST_PORT" = "10808" ] && ! is_proc_running "$XRAY_PID" "xray"; then
   printf '{"ok":false,"error":"Xray daemon is not running"}\n'
   exit 1
 fi

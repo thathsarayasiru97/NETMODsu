@@ -19,8 +19,9 @@ else
   echo "0" > "$STATE_FILE"
 fi
 
-# Clear stale PID / state markers from previous boot
-rm -f "$XRAY_PID" "$WATCHER_PID" "$SPEEDTEST_PID" "$DATA_DIR/tproxy.active"
+# Clear stale PID / state / temp markers from previous boot
+rm -f "$XRAY_PID" "$WATCHER_PID" "$SPEEDTEST_PID" "$DATA_DIR/tproxy.active" "$RUNTIME_DNS_FILE"
+rm -f "$DATA_DIR"/.dbg_* "$DATA_DIR"/.speedtest_*
 rm -rf "$DATA_DIR/.tproxy.lock" "$DATA_DIR/.xray.lock"
 
 log_msg "Boot completed. Starting NETMODsu service (auto_boot=$AUTO_BOOT)"

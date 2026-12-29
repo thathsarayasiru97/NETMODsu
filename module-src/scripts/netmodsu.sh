@@ -287,17 +287,154 @@ case "$1" in
       }
     }' | sort
     ;;
+  stats)
+    XPID=""
+    UPTIME_SEC=0
+    RSS_KB=0
+    SOCKETS=0
+    TPROXY_BYTES=0
+    TPROXY_TCP_BYTES=0
+    TPROXY_UDP_BYTES=0
+    if is_proc_running "$XRAY_PID" "xray"; then
+      XPID=$(cat "$XRAY_PID" 2>/dev/null | tr -d '[:space:]')
+      RSS_KB=$(awk '/^VmRSS:/{print $2; exit}' "/proc/$XPID/status" 2>/dev/null)
+      RSS_KB="${RSS_KB:-0}"
+      if [ -d "/proc/$XPID/fd" ]; then
+        SOCKETS=$(ls -l "/proc/$XPID/fd" 2>/dev/null | grep -c 'socket:' 2>/dev/null)
+        SOCKETS="${SOCKETS:-0}"
+      fi
+      NOW_S=$(date '+%s' 2>/dev/null || echo 0)
+      START_S=$(stat -c %Y "/proc/$XPID" 2>/dev/null || echo 0)
+      if [ "${NOW_S:-0}" -gt 0 ] && [ "${START_S:-0}" -gt 0 ] && [ "$NOW_S" -ge "$START_S" ]; then
+        UPTIME_SEC=$((NOW_S - START_S))
+      fi
+    fi
+    if command -v iptables >/dev/null 2>&1; then
+      IPT_STATS=$(iptables -t mangle -L VLESS_PRE -v -x -n 2>/dev/null | awk '
+        /TPROXY/ {
+          b = $2 + 0;
+          if ($4 == "tcp" || $4 == "6") tcp += b;
+          else if ($4 == "udp" || $4 == "17") udp += b;
+          tot += b;
+        }
+        END { printf "%d %d %d", tot + 0, tcp + 0, udp + 0 }
+      ')
+      TPROXY_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $1}')
+      TPROXY_TCP_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $2}')
+      TPROXY_UDP_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $3}')
+    fi
+    printf '{"ok":true,"xray_pid":%s,"uptime_sec":%s,"rss_kb":%s,"sockets":%s,"tproxy_bytes":%s,"tproxy_tcp_bytes":%s,"tproxy_udp_bytes":%s}\n' \
+      "${XPID:-0}" "${UPTIME_SEC:-0}" "${RSS_KB:-0}" "${SOCKETS:-0}" "${TPROXY_BYTES:-0}" "${TPROXY_TCP_BYTES:-0}" "${TPROXY_UDP_BYTES:-0}"
+    ;;
   logs)
-    echo "=== Module Log ==="
-    tail -n 60 "$LOG_FILE" 2>/dev/null || echo "(empty)"
-    echo ""
-    echo "=== Xray Log ==="
-    tail -n 60 "$XRAY_LOG" 2>/dev/null || echo "(empty)"
+    SRC="${2:-all}"
+    case "$SRC" in
+      module)
+        tail -n 200 "$LOG_FILE" 2>/dev/null || echo "(empty)"
+        ;;
+      xray)
+        tail -n 200 "$XRAY_LOG" 2>/dev/null || echo "(empty)"
+        ;;
+      *)
+        echo "=== Module Log ==="
+        tail -n 100 "$LOG_FILE" 2>/dev/null || echo "(empty)"
+        echo ""
+        echo "=== Xray Log ==="
+        tail -n 100 "$XRAY_LOG" 2>/dev/null || echo "(empty)"
+        ;;
+    esac
     ;;
   clear-logs)
-    : > "$LOG_FILE"
-    : > "$XRAY_LOG"
+    SRC="${2:-all}"
+    case "$SRC" in
+      module)
+        : > "$LOG_FILE"
+        ;;
+      xray)
+        : > "$XRAY_LOG"
+        ;;
+      *)
+        : > "$LOG_FILE"
+        : > "$XRAY_LOG"
+        ;;
+    esac
     printf '{"ok":true}\n'
+    ;;
+  save-speedtest-history-b64)
+    B64="$2"
+    TMP_HIST="$DATA_DIR/speedtest_history.$$.tmp.json"
+    if [ -n "$B64" ] && printf '%s' "$B64" | decode_b64 > "$TMP_HIST" && [ -s "$TMP_HIST" ]; then
+      mv "$TMP_HIST" "$DATA_DIR/speedtest_history.json"
+      printf '{"ok":true}\n'
+    else
+      rm -f "$TMP_HIST"
+      printf '{"ok":false,"error":"Failed to save speedtest history"}\n'
+      exit 1
+    fi
+    ;;
+  export-backup-b64)
+    DIR_B64="$2"
+    JSON_B64="$3"
+    TARGET_DIR="/sdcard/Download"
+    if [ -n "$DIR_B64" ]; then
+      DECODED=$(printf '%s' "$DIR_B64" | decode_b64)
+      [ -n "$DECODED" ] && TARGET_DIR="$DECODED"
+    fi
+    if [ -z "$JSON_B64" ]; then
+      printf '{"ok":false,"error":"Empty backup payload"}\n'
+      exit 1
+    fi
+    if ! mkdir -p "$TARGET_DIR" 2>/dev/null; then
+      printf '{"ok":false,"error":"Cannot create folder"}\n'
+      exit 1
+    fi
+    TS=$(date '+%Y%m%d-%H%M%S' 2>/dev/null || date '+%s' 2>/dev/null || echo 'backup')
+    OUT_FILE="$TARGET_DIR/netmodsu-backup-${TS}.json"
+    if printf '%s' "$JSON_B64" | decode_b64 > "$OUT_FILE" && [ -s "$OUT_FILE" ]; then
+      chmod 0644 "$OUT_FILE" 2>/dev/null
+      BYTES=$(wc -c < "$OUT_FILE" 2>/dev/null | tr -d '[:space:]')
+      SAFE_PATH=$(printf '%s' "$OUT_FILE" | sed 's/\\/\\\\/g; s/"/\\"/g')
+      printf '{"ok":true,"file":"%s","bytes":%s}\n' "$SAFE_PATH" "${BYTES:-0}"
+    else
+      rm -f "$OUT_FILE"
+      printf '{"ok":false,"error":"Failed to write backup file"}\n'
+      exit 1
+    fi
+    ;;
+  list-backups-b64)
+    DIR_B64="$2"
+    TARGET_DIR="/sdcard/Download"
+    if [ -n "$DIR_B64" ]; then
+      DECODED=$(printf '%s' "$DIR_B64" | decode_b64)
+      [ -n "$DECODED" ] && TARGET_DIR="$DECODED"
+    fi
+    if [ -d "$TARGET_DIR" ]; then
+      for ITEM in "$TARGET_DIR"/*.json; do
+        [ -f "$ITEM" ] && basename "$ITEM"
+      done 2>/dev/null | sort -r
+    fi
+    ;;
+  read-backup-b64)
+    FILE_B64="$2"
+    TARGET_FILE=""
+    [ -n "$FILE_B64" ] && TARGET_FILE=$(printf '%s' "$FILE_B64" | decode_b64)
+    case "$TARGET_FILE" in
+      *.json) ;;
+      *)
+        printf '{"ok":false,"error":"Only .json backup files are allowed"}\n'
+        exit 1
+        ;;
+    esac
+    if [ ! -f "$TARGET_FILE" ]; then
+      printf '{"ok":false,"error":"Backup file not found"}\n'
+      exit 1
+    fi
+    FSIZE=$(wc -c < "$TARGET_FILE" 2>/dev/null | tr -d '[:space:]')
+    if [ "${FSIZE:-0}" -gt 524288 ]; then
+      printf '{"ok":false,"error":"Backup file exceeds 512 KB limit"}\n'
+      exit 1
+    fi
+    cat "$TARGET_FILE"
     ;;
   list-dirs-b64)
     DIR_B64="$2"
@@ -315,12 +452,14 @@ case "$1" in
     ;;
   collect-debug-b64)
     DIR_B64="$2"
+    DBG_MODE="$3"
+    [ "$DBG_MODE" = "full" ] || DBG_MODE="fast"
     TARGET_DIR="/sdcard/Download"
     if [ -n "$DIR_B64" ]; then
       DECODED=$(printf '%s' "$DIR_B64" | decode_b64)
       [ -n "$DECODED" ] && TARGET_DIR="$DECODED"
     fi
-    sh "$SCRIPT_DIR/collect_debug.sh" "$TARGET_DIR"
+    sh "$SCRIPT_DIR/collect_debug.sh" "$TARGET_DIR" "$DBG_MODE"
     ;;
   ping)
     shift
@@ -335,7 +474,7 @@ case "$1" in
     sh "$SCRIPT_DIR/speedtest.sh" "$@"
     ;;
   *)
-    echo "Usage: $0 {start|stop|restart|reload-xray|sync|status|set-state|ping|speedtest|speedtest-bg|collect-debug-b64|list-dirs-b64|logs}"
+    echo "Usage: $0 {start|stop|restart|reload-xray|sync|status|stats|set-state|ping|speedtest|speedtest-bg|save-speedtest-history-b64|export-backup-b64|list-backups-b64|read-backup-b64|collect-debug-b64|list-dirs-b64|logs|clear-logs}"
     exit 1
     ;;
 esac

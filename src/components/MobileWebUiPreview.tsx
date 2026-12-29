@@ -432,6 +432,18 @@ export function MobileWebUiPreview({
                   >
                     Ping All
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfiles((prev) =>
+                        [...prev].sort((a, b) => (a.pingMs ?? 999999) - (b.pingMs ?? 999999))
+                      );
+                      showNotice('Sorted fastest profiles first');
+                    }}
+                    className="min-h-[40px] px-4 rounded-full bg-[#C2E7FF] text-[#001D35] dark:bg-[#004A77] dark:text-[#C2E7FF] text-xs font-semibold whitespace-nowrap"
+                  >
+                    Best First
+                  </button>
                 </div>
               </div>
 
@@ -620,6 +632,45 @@ export function MobileWebUiPreview({
                       }`}
                     />
                   </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 py-1 border-t border-[#C3C7CF]/40 dark:border-[#43474E]/40 pt-3">
+                  <div>
+                    <div className="text-xs font-semibold">Auto-Heal Tunnel</div>
+                    <div className="text-[11px] text-[#43474E] dark:text-[#C3C7CF]">
+                      Check every 90s when idle and reload Xray if stalled
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.health_check}
+                    onClick={() => onUpdateSettings({ health_check: !settings.health_check })}
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 p-0.5 transition-colors ${
+                      settings.health_check
+                        ? 'bg-[#0B57D0] border-[#0B57D0] dark:bg-[#A8C7FA] dark:border-[#A8C7FA]'
+                        : 'bg-[#E1E7F1] border-[#73777F] dark:bg-[#292F39] dark:border-[#8D9199]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                        settings.health_check
+                          ? 'translate-x-5 bg-white dark:bg-[#062E6F]'
+                          : 'translate-x-0 bg-[#73777F] dark:bg-[#8D9199]'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="border-t border-[#C3C7CF]/40 dark:border-[#43474E]/40 pt-3 space-y-1.5">
+                  <div className="text-xs font-semibold">Ping &amp; Health Probe URL</div>
+                  <input
+                    type="url"
+                    value={settings.ping_url}
+                    onChange={(e) => onUpdateSettings({ ping_url: e.target.value })}
+                    aria-label="Ping probe URL"
+                    className="w-full rounded-xl border border-[#73777F] dark:border-[#43474E] bg-[#F7F9FC] dark:bg-[#101318] px-3 py-2 font-mono text-[11px]"
+                  />
                 </div>
               </div>
 
