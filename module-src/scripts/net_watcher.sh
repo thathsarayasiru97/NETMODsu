@@ -103,7 +103,11 @@ sync_state() {
   if [ -n "$IFACE" ] && [ "$IFACE" != "none" ]; then
     DEV_IP=$(ip -4 addr show dev "$IFACE" 2>/dev/null | awk '/inet /{sub(/\/.*/, "", $2); print $2; exit}')
   fi
-  CUR_KEY="${SHOULD_PROXY}_${NET_TYPE}_${MODE}_${ENABLED}_${DEV_IP}"
+  HS_KEY=""
+  if [ "$(json_get "$SETTINGS_FILE" "hotspot_proxy" "false")" = "true" ]; then
+    HS_KEY=$(ip -4 route show proto kernel scope link 2>/dev/null | awk '{print $1}' | sort | tr '\n' ',')
+  fi
+  CUR_KEY="${SHOULD_PROXY}_${NET_TYPE}_${MODE}_${ENABLED}_${DEV_IP}_${HS_KEY}"
   if [ "$CUR_KEY" != "$LAST_DECISION" ]; then
     HEALTH_FAILS=0
   fi
