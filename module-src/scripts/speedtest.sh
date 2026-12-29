@@ -29,7 +29,13 @@ fi
 
 echo $$ > "$SPEEDTEST_PID"
 UP_TMP="$DATA_DIR/.speedtest_upload.bin"
-trap 'rm -f "$SPEEDTEST_PID" "$UP_TMP"' EXIT
+DL_ERR="$DATA_DIR/.speedtest_dl.err"
+UL_ERR="$DATA_DIR/.speedtest_ul.err"
+trap 'rm -f "$SPEEDTEST_PID" "$UP_TMP" "$DL_ERR" "$UL_ERR"' EXIT
+
+json_escape() {
+  printf '%s' "$1" | tr '\r\n\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g' | cut -c1-180
+}
 
 PING_URL=$(json_get "$SETTINGS_FILE" "ping_url" "https://cp.cloudflare.com/generate_204")
 
@@ -63,28 +69,106 @@ if [ "$PING_MS" = "0" ]; then
   exit 1
 fi
 
-# Phase 2: Download test (15 MB max 12s)
+# Phase 2: Download test with fallback endpoints & status/byte validation
 write_speed "{\"status\":\"running\",\"phase\":\"download\",\"progress\":40,\"ping_ms\":$PING_MS,\"jitter_ms\":$JITTER_MS}"
-DL_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -s -o /dev/null --connect-timeout 6 --max-time 12 \
-  -w "%{speed_download} %{size_download}" \
-  "https://speed.cloudflare.com/__down?bytes=15000000" 2>/dev/null)
-DL_MBPS=$(printf '%s' "$DL_RES" | awk '{printf "%.2f", ($1 * 8) / 1000000}')
-DL_BYTES=$(printf '%s' "$DL_RES" | awk '{printf "%d", $2}')
 
-# Phase 3: Upload test (4 MB max 12s)
+DL_MBPS="0.00"
+DL_BYTES=0
+DL_CODE="000"
+DL_URL_USED=""
+DL_RC_USED=0
+DL_ERR_MSG=""
+BEST_BYTES=0
+BEST_SPEED="0"
+BEST_CODE="000"
+BEST_URL=""
+BEST_RC=0
+
+run_dl_probe() {
+  T_URL="$1"
+  T_RANGE="$2"
+  : > "$DL_ERR"
+  if [ -n "$T_RANGE" ]; then
+    T_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null \
+      --connect-timeout 8 --max-time 15 --range "$T_RANGE" \
+      -w "%{http_code} %{speed_download} %{size_download}" "$T_URL" 2>"$DL_ERR")
+  else
+    T_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null \
+      --connect-timeout 8 --max-time 15 \
+      -w "%{http_code} %{speed_download} %{size_download}" "$T_URL" 2>"$DL_ERR")
+  fi
+  T_RC=$?
+  T_CODE=$(printf '%s' "$T_RES" | awk '{print ($1 != "" ? $1 : "000")}')
+  T_SPD=$(printf '%s' "$T_RES" | awk '{printf "%.2f", ($2 + 0)}')
+  T_BYTES=$(printf '%s' "$T_RES" | awk '{printf "%d", ($3 + 0)}')
+  T_ERR=$(tr '\r\n' '  ' < "$DL_ERR" 2>/dev/null | sed 's/  */ /g; s/^ //; s/ $//')
+
+  # Valid HTTP 200/206 response with real payload (curl 0=ok, 28=max-time reached mid-stream)
+  if { [ "$T_RC" -eq 0 ] || [ "$T_RC" -eq 28 ]; } && { [ "$T_CODE" = "200" ] || [ "$T_CODE" = "206" ]; }; then
+    if [ "${T_BYTES:-0}" -gt "${BEST_BYTES:-0}" ]; then
+      BEST_BYTES="$T_BYTES"
+      BEST_SPEED="$T_SPD"
+      BEST_CODE="$T_CODE"
+      BEST_URL="$T_URL"
+      BEST_RC="$T_RC"
+    fi
+    if [ "${T_BYTES:-0}" -ge 100000 ]; then
+      DL_BYTES="$T_BYTES"
+      DL_MBPS=$(awk -v s="$T_SPD" 'BEGIN { printf "%.2f", (s * 8) / 1000000 }')
+      DL_CODE="$T_CODE"
+      DL_URL_USED="$T_URL"
+      DL_RC_USED="$T_RC"
+      DL_ERR_MSG=""
+      return 0
+    fi
+  fi
+
+  if [ -n "$DL_ERR_MSG" ]; then
+    DL_ERR_MSG="${DL_ERR_MSG}; "
+  fi
+  DL_ERR_MSG="${DL_ERR_MSG}${T_CODE}/rc=${T_RC}/b=${T_BYTES}${T_ERR:+ (${T_ERR})}"
+  return 1
+}
+
+if ! run_dl_probe "https://speed.cloudflare.com/__down?bytes=5000000" ""; then
+  if ! run_dl_probe "https://proof.ovh.net/files/10Mb.dat" ""; then
+    run_dl_probe "https://dl.google.com/android/repository/platform-tools-latest-linux.zip" "0-10485759" || true
+  fi
+fi
+
+# If no endpoint reached 100KB, fall back to best valid 200/206 partial transfer
+if [ "${DL_BYTES:-0}" -lt 100000 ] && [ "${BEST_BYTES:-0}" -gt 0 ]; then
+  DL_BYTES="$BEST_BYTES"
+  DL_MBPS=$(awk -v s="$BEST_SPEED" 'BEGIN { printf "%.2f", (s * 8) / 1000000 }')
+  DL_CODE="$BEST_CODE"
+  DL_URL_USED="$BEST_URL"
+  DL_RC_USED="$BEST_RC"
+fi
+
+# Phase 3: Upload test (4 MB max 15s)
 write_speed "{\"status\":\"running\",\"phase\":\"upload\",\"progress\":72,\"ping_ms\":$PING_MS,\"jitter_ms\":$JITTER_MS,\"download_mbps\":$DL_MBPS}"
 dd if=/dev/zero of="$UP_TMP" bs=65536 count=64 2>/dev/null
-UL_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -s -o /dev/null --connect-timeout 6 --max-time 12 \
-  -w "%{speed_upload} %{size_upload}" \
+: > "$UL_ERR"
+UL_RES=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null --connect-timeout 8 --max-time 15 \
+  -w "%{http_code} %{speed_upload} %{size_upload}" \
   -X POST --data-binary "@$UP_TMP" \
-  "https://speed.cloudflare.com/__up" 2>/dev/null)
-UL_MBPS=$(printf '%s' "$UL_RES" | awk '{printf "%.2f", ($1 * 8) / 1000000}')
-UL_BYTES=$(printf '%s' "$UL_RES" | awk '{printf "%d", $2}')
+  "https://speed.cloudflare.com/__up" 2>"$UL_ERR")
+UL_RC=$?
+UL_CODE=$(printf '%s' "$UL_RES" | awk '{print ($1 != "" ? $1 : "000")}')
+UL_MBPS=$(printf '%s' "$UL_RES" | awk '{printf "%.2f", (($2 + 0) * 8) / 1000000}')
+UL_BYTES=$(printf '%s' "$UL_RES" | awk '{printf "%d", ($3 + 0)}')
 
 TRACE=$("$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -s --max-time 4 "https://cloudflare.com/cdn-cgi/trace" 2>/dev/null)
 EXIT_IP=$(printf '%s\n' "$TRACE" | awk -F= '$1=="ip"{print $2; exit}' | tr -d '\r')
 COLO=$(printf '%s\n' "$TRACE" | awk -F= '$1=="colo"{print $2; exit}' | tr -d '\r')
 TS=$(date '+%s' 2>/dev/null || echo 0)
 
-write_speed "{\"status\":\"done\",\"phase\":\"done\",\"progress\":100,\"ping_ms\":$PING_MS,\"jitter_ms\":$JITTER_MS,\"download_mbps\":$DL_MBPS,\"upload_mbps\":$UL_MBPS,\"bytes_down\":${DL_BYTES:-0},\"bytes_up\":${UL_BYTES:-0},\"exit_ip\":\"$EXIT_IP\",\"colo\":\"$COLO\",\"timestamp\":$TS}"
+SAFE_DL_URL=$(json_escape "$DL_URL_USED")
+SAFE_DL_ERR=$(json_escape "$DL_ERR_MSG")
+DL_ERR_JSON=""
+if [ -n "$SAFE_DL_ERR" ]; then
+  DL_ERR_JSON=",\"dl_error\":\"$SAFE_DL_ERR\""
+fi
+
+write_speed "{\"status\":\"done\",\"phase\":\"done\",\"progress\":100,\"ping_ms\":$PING_MS,\"jitter_ms\":$JITTER_MS,\"download_mbps\":$DL_MBPS,\"upload_mbps\":$UL_MBPS,\"bytes_down\":${DL_BYTES:-0},\"bytes_up\":${UL_BYTES:-0},\"dl_http\":\"$DL_CODE\",\"dl_rc\":${DL_RC_USED:-0},\"dl_url\":\"$SAFE_DL_URL\",\"ul_http\":\"$UL_CODE\",\"ul_rc\":${UL_RC:-0}${DL_ERR_JSON},\"exit_ip\":\"$EXIT_IP\",\"colo\":\"$COLO\",\"timestamp\":$TS}"
 cat "$SPEEDTEST_FILE"

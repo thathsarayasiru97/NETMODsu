@@ -2,11 +2,76 @@
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/common.sh"
 
+XRAY_LOCK_DIR="$DATA_DIR/.xray.lock"
+XRAY_LOCK_HELD=0
+
+acquire_xray_lock() {
+  TRIES=0
+  while ! mkdir "$XRAY_LOCK_DIR" 2>/dev/null; do
+    TRIES=$((TRIES + 1))
+    # Recover stale lock older than ~20s
+    if [ "$TRIES" -gt 20 ]; then
+      rm -rf "$XRAY_LOCK_DIR" 2>/dev/null
+      mkdir "$XRAY_LOCK_DIR" 2>/dev/null && break
+      return 1
+    fi
+    sleep 1
+  done
+  XRAY_LOCK_HELD=1
+  return 0
+}
+
+release_xray_lock() {
+  if [ "$XRAY_LOCK_HELD" = "1" ]; then
+    XRAY_LOCK_HELD=0
+    rmdir "$XRAY_LOCK_DIR" 2>/dev/null || rm -rf "$XRAY_LOCK_DIR" 2>/dev/null
+  fi
+}
+
+trap 'release_xray_lock' EXIT INT TERM
+
+cleanup_orphan_xray() {
+  KEEP_PID="$1"
+  FOUND=0
+  for PDIR in /proc/[0-9]*; do
+    PID="${PDIR#/proc/}"
+    [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
+    [ -n "$KEEP_PID" ] && [ "$PID" = "$KEEP_PID" ] && continue
+    [ -r "$PDIR/cmdline" ] || continue
+    CMD=$(tr '\0' ' ' < "$PDIR/cmdline" 2>/dev/null)
+    case "$CMD" in
+      *"/modules/netmodsu/bin/xray"*)
+        kill "$PID" 2>/dev/null
+        FOUND=1
+        ;;
+    esac
+  done
+  if [ "$FOUND" = "1" ]; then
+    sleep 1
+    for PDIR in /proc/[0-9]*; do
+      PID="${PDIR#/proc/}"
+      [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
+      [ -n "$KEEP_PID" ] && [ "$PID" = "$KEEP_PID" ] && continue
+      [ -r "$PDIR/cmdline" ] || continue
+      CMD=$(tr '\0' ' ' < "$PDIR/cmdline" 2>/dev/null)
+      case "$CMD" in
+        *"/modules/netmodsu/bin/xray"*)
+          kill -9 "$PID" 2>/dev/null
+          ;;
+      esac
+    done
+    log_msg "Cleaned up duplicate/orphaned Xray process"
+  fi
+}
+
 start_xray() {
   if is_proc_running "$XRAY_PID" "xray"; then
+    CUR_XPID=$(cat "$XRAY_PID" 2>/dev/null | tr -d '[:space:]')
+    cleanup_orphan_xray "$CUR_XPID"
     return 0
   fi
   rm -f "$XRAY_PID"
+  cleanup_orphan_xray ""
   if [ ! -x "$XRAY_BIN" ]; then
     log_msg "ERROR: Xray binary missing at $XRAY_BIN"
     return 1
@@ -74,36 +139,49 @@ stop_watcher() {
 
 case "$1" in
   start)
+    acquire_xray_lock
     stop_watcher
     start_xray
+    release_xray_lock
     start_watcher
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
   stop)
+    acquire_xray_lock
     stop_watcher
     sh "$SCRIPT_DIR/tproxy.sh" clear >/dev/null 2>&1
     stop_xray
+    release_xray_lock
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
   restart)
+    acquire_xray_lock
     stop_watcher
     sh "$SCRIPT_DIR/tproxy.sh" clear >/dev/null 2>&1
     stop_xray
     start_xray
+    release_xray_lock
     start_watcher
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
   reload-xray)
     # Reloads Xray & TPROXY without stopping net_watcher.sh
+    acquire_xray_lock
     sh "$SCRIPT_DIR/tproxy.sh" clear >/dev/null 2>&1
     stop_xray
     start_xray
     sh "$SCRIPT_DIR/tproxy.sh" apply >/dev/null 2>&1
+    release_xray_lock
     ;;
   sync)
+    acquire_xray_lock
     if ! is_proc_running "$XRAY_PID" "xray" && is_config_ready; then
       start_xray
+    elif is_proc_running "$XRAY_PID" "xray"; then
+      CUR_XPID=$(cat "$XRAY_PID" 2>/dev/null | tr -d '[:space:]')
+      cleanup_orphan_xray "$CUR_XPID"
     fi
+    release_xray_lock
     start_watcher
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
@@ -257,7 +335,7 @@ case "$1" in
     sh "$SCRIPT_DIR/speedtest.sh" "$@"
     ;;
   *)
-    echo "Usage: $0 {start|stop|restart|sync|status|set-state|ping|speedtest|speedtest-bg|collect-debug-b64|list-dirs-b64|logs}"
+    echo "Usage: $0 {start|stop|restart|reload-xray|sync|status|set-state|ping|speedtest|speedtest-bg|collect-debug-b64|list-dirs-b64|logs}"
     exit 1
     ;;
 esac

@@ -162,6 +162,8 @@ mask_secrets() {
     --socks5-hostname 127.0.0.1:10808 -v -o /dev/null --connect-timeout 6 --max-time 8 "https://cp.cloudflare.com/generate_204"
   run_probe "Probe C: Unmarked HTTPS check (--noproxy '*')" \
     --noproxy '*' -I --connect-timeout 5 --max-time 6 "https://cp.cloudflare.com/generate_204"
+  run_probe "Probe D: 1MB download via active SOCKS5 (127.0.0.1:10808)" \
+    --socks5-hostname 127.0.0.1:10808 -L -sS -o /dev/null --connect-timeout 6 --max-time 10 -w "http=%{http_code} speed=%{speed_download}B/s bytes=%{size_download}\n" "https://speed.cloudflare.com/__down?bytes=1000000"
   echo ""
 
   echo "[7b] ISOLATED XRAY DEBUG TRACE (loglevel=debug, direct mark=0x02000000)"
