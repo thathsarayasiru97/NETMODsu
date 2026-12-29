@@ -1,4 +1,4 @@
-name: Build & Publish NETMODsu Pre-Release
+name: Build & Publish NETMODsu Release
 
 on:
   push:
@@ -15,11 +15,14 @@ on:
         required: false
         type: string
         default: 'auto'
-      prerelease:
-        description: 'Publish as pre-release (not latest)'
+      release_type:
+        description: 'Release type'
         required: true
-        type: boolean
-        default: true
+        type: choice
+        default: 'pre-release'
+        options:
+          - 'pre-release'
+          - 'latest'
 
 permissions:
   contents: write
@@ -45,7 +48,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_VER: ${{ inputs.version }}
-          INPUT_PRE: ${{ inputs.prerelease }}
+          INPUT_RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
           git fetch --tags --force
 
@@ -102,10 +105,14 @@ jobs:
           PY
           )
 
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_PRE" ]; then
-            IS_PRE="$INPUT_PRE"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_RELEASE_TYPE" = "latest" ]; then
+            IS_PRE="false"
+            MAKE_LATEST="true"
+            RELEASE_LABEL="latest"
           else
             IS_PRE="true"
+            MAKE_LATEST="false"
+            RELEASE_LABEL="pre-release"
           fi
 
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -113,7 +120,9 @@ jobs:
           echo "next_suggested=$NEXT_SUGGESTED" >> "$GITHUB_OUTPUT"
           echo "base_ver=$BASE_VER" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$IS_PRE" >> "$GITHUB_OUTPUT"
-          echo "Version resolved: base=$BASE_VER -> release=$TAG (versionCode=$VER_CODE), next=$NEXT_SUGGESTED"
+          echo "make_latest=$MAKE_LATEST" >> "$GITHUB_OUTPUT"
+          echo "release_label=$RELEASE_LABEL" >> "$GITHUB_OUTPUT"
+          echo "Version resolved: base=$BASE_VER -> release=$TAG (versionCode=$VER_CODE, type=$RELEASE_LABEL), next=$NEXT_SUGGESTED"
 
       - name: Verify shell script syntax
         shell: bash
@@ -271,13 +280,13 @@ jobs:
           echo "x86_sha256=$(awk '{print $1}' "dist-release/${X86_ZIP}.sha256")" >> "$GITHUB_OUTPUT"
           ls -lh dist-release/
 
-      - name: Publish GitHub Pre-Release
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: NETMODsu ${{ steps.ver.outputs.tag }}
           prerelease: ${{ steps.ver.outputs.is_prerelease }}
-          make_latest: false
+          make_latest: ${{ steps.ver.outputs.make_latest }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
@@ -292,7 +301,7 @@ jobs:
           {
             echo "### NETMODsu Release Summary"
             echo "- **Previous version:** \`${{ steps.ver.outputs.base_ver }}\`"
-            echo "- **Published pre-release:** \`${{ steps.ver.outputs.tag }}\` (\`versionCode=${{ steps.ver.outputs.ver_code }}\`)"
+            echo "- **Published (${{ steps.ver.outputs.release_label }}):** \`${{ steps.ver.outputs.tag }}\` (\`versionCode=${{ steps.ver.outputs.ver_code }}\`)"
             echo "- **ARM64 (Phone):** \`${{ steps.pkg.outputs.arm64_zip }}\` (\`${{ steps.pkg.outputs.arm64_size }}\` bytes) — SHA-256: \`${{ steps.pkg.outputs.arm64_sha256 }}\`"
             echo "- **x86_64 (PC / LineageOS):** \`${{ steps.pkg.outputs.x86_zip }}\` (\`${{ steps.pkg.outputs.x86_size }}\` bytes) — SHA-256: \`${{ steps.pkg.outputs.x86_sha256 }}\`"
             echo "- **Next suggested version:** \`${{ steps.ver.outputs.next_suggested }}\`"
