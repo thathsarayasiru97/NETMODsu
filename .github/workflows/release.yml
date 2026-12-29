@@ -165,7 +165,8 @@ jobs:
           fi
           ls -lh module-bins/
 
-      - name: Package flashable KernelSU ZIP
+      - name: Package & verify flashable KernelSU ZIP
+        id: pkg
         shell: bash
         run: |
           ZIP_NAME="NETMODsu-KSU-${{ steps.ver.outputs.tag }}.zip"
@@ -186,9 +187,47 @@ jobs:
             stage/bin/xray \
             stage/bin/curl
 
-          (cd stage && zip -r9 "../dist-release/$ZIP_NAME" .)
+          (cd stage && zip -r9 -D "../dist-release/$ZIP_NAME" . -x '*.DS_Store' '__MACOSX/*')
           (cd dist-release && sha256sum "$ZIP_NAME" > "${ZIP_NAME}.sha256")
           unzip -tq "dist-release/$ZIP_NAME"
+
+          python3 - "dist-release/$ZIP_NAME" << 'PY'
+          import os, sys, zipfile
+          path = sys.argv[1]
+          size = os.path.getsize(path)
+          with open(path, 'rb') as f:
+              head = f.read(4)
+              f.seek(max(0, size - 22))
+              tail = f.read(22)
+          if head != b'PK\x03\x04':
+              sys.exit(f'Bad ZIP local header: {head!r}')
+          if tail[:4] != b'PK\x05\x06':
+              sys.exit(f'Missing EOCD at EOF (last 22 bytes start with {tail[:4]!r})')
+          with zipfile.ZipFile(path, 'r') as z:
+              bad = z.testzip()
+              if bad is not None:
+                  sys.exit(f'Corrupt entry in ZIP: {bad}')
+              names = set(z.namelist())
+              required = {
+                  'module.prop',
+                  'customize.sh',
+                  'service.sh',
+                  'META-INF/com/google/android/update-binary',
+                  'bin/xray',
+                  'bin/curl',
+                  'webroot/index.html',
+              }
+              missing = sorted(required - names)
+              if missing:
+                  sys.exit(f'Missing required module files in ZIP: {missing}')
+              print(f'Verified ZIP OK: {size} bytes, {len(names)} files, EOCD at EOF-22')
+          PY
+
+          ZIP_SIZE=$(wc -c < "dist-release/$ZIP_NAME" | tr -d '[:space:]')
+          ZIP_SHA=$(awk '{print $1}' "dist-release/${ZIP_NAME}.sha256")
+          echo "zip_name=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+          echo "zip_size=$ZIP_SIZE" >> "$GITHUB_OUTPUT"
+          echo "zip_sha256=$ZIP_SHA" >> "$GITHUB_OUTPUT"
           ls -lh dist-release/
 
       - name: Publish GitHub Pre-Release
@@ -199,6 +238,7 @@ jobs:
           prerelease: ${{ steps.ver.outputs.is_prerelease }}
           make_latest: false
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}.zip
             dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}.zip.sha256
@@ -210,5 +250,7 @@ jobs:
             echo "### NETMODsu Release Summary"
             echo "- **Previous version:** \`${{ steps.ver.outputs.base_ver }}\`"
             echo "- **Published pre-release:** \`${{ steps.ver.outputs.tag }}\` (\`versionCode=${{ steps.ver.outputs.ver_code }}\`)"
+            echo "- **Archive:** \`${{ steps.pkg.outputs.zip_name }}\` (\`${{ steps.pkg.outputs.zip_size }}\` bytes)"
+            echo "- **SHA-256:** \`${{ steps.pkg.outputs.zip_sha256 }}\`"
             echo "- **Next suggested version:** \`${{ steps.ver.outputs.next_suggested }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
