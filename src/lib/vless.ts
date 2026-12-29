@@ -95,6 +95,8 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
   const sid = params.get('sid') || '';
   const spx = params.get('spx') || '/';
   const allowInsecure = params.get('allowInsecure') === '1' || params.get('allowInsecure') === 'true';
+  const vcn = params.get('vcn') || params.get('verifyPeerCertByName') || '';
+  const pcs = params.get('pcs') || params.get('pinnedPeerCertSha256') || '';
 
   const userObj: Record<string, unknown> = { id: uuid, encryption };
   if (flow) userObj.flow = flow;
@@ -111,6 +113,12 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
       allowInsecure,
       fingerprint: fp,
     };
+    if (vcn) {
+      tlsSettings.verifyPeerCertByName = vcn;
+    }
+    if (pcs) {
+      tlsSettings.pinnedPeerCertSha256 = pcs;
+    }
     if (alpnRaw) {
       tlsSettings.alpn = alpnRaw.split(',').map((s) => s.trim()).filter(Boolean);
     }

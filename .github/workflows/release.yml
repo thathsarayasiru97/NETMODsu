@@ -66,7 +66,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p module-bins
-          if [ ! -f module-bins/xray ]; then
+          if [ ! -f module-bins/xray ] || [ ! -f module-bins/geoip.dat ] || [ ! -f module-bins/geosite.dat ]; then
             XRAY_URL=$(curl -fsSL https://api.github.com/repos/XTLS/Xray-core/releases/latest \
               | python3 -c "import sys,json; d=json.load(sys.stdin); print(next(a['browser_download_url'] for a in d['assets'] if a['name'] == 'Xray-android-arm64-v8a.zip'))")
             echo "Downloading $XRAY_URL"

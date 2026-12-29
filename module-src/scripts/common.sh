@@ -85,12 +85,19 @@ is_pid_running() {
   kill -0 "$PID" 2>/dev/null
 }
 
+decode_b64() {
+  if command -v busybox >/dev/null 2>&1; then
+    busybox base64 -d 2>/dev/null && return 0
+  fi
+  base64 -d 2>/dev/null
+}
+
 is_config_ready() {
   [ -s "$CONFIG_FILE" ] || return 1
   if grep -q "YOUR_UUID_HERE" "$CONFIG_FILE" 2>/dev/null; then
     return 1
   fi
-  "$XRAY_BIN" run -test -c "$CONFIG_FILE" >/dev/null 2>&1
+  "$XRAY_BIN" run -test -format json -c "$CONFIG_FILE" >/dev/null 2>&1
 }
 
 get_network_info() {

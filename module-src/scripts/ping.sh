@@ -19,7 +19,7 @@ for ARG in "$@"; do
         TEST_PORT=10899
         TEMP_CFG="$DATA_DIR/.tmp_ping_cfg.json"
         sed 's/"port":[[:space:]]*10808/"port": 10899/g; s/"port":[[:space:]]*12345/"port": 12399/g' "$PROFILES_DIR/$PROF_ID.json" > "$TEMP_CFG"
-        "$XRAY_BIN" run -c "$TEMP_CFG" >/dev/null 2>&1 &
+        "$XRAY_BIN" run -format json -c "$TEMP_CFG" >/dev/null 2>&1 &
         TEMP_PID=$!
         sleep 1
       fi

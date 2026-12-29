@@ -24,6 +24,12 @@
   }
 
   function toBase64(str) {
+    if (typeof TextEncoder !== 'undefined') {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
     return btoa(unescape(encodeURIComponent(str)));
   }
 
@@ -89,6 +95,8 @@
     const sid = params.get('sid') || '';
     const spx = params.get('spx') || '/';
     const allowInsecure = params.get('allowInsecure') === '1' || params.get('allowInsecure') === 'true';
+    const vcn = params.get('vcn') || params.get('verifyPeerCertByName') || '';
+    const pcs = params.get('pcs') || params.get('pinnedPeerCertSha256') || '';
 
     const userObj = { id: uuid, encryption: encryption };
     if (flow) userObj.flow = flow;
@@ -105,6 +113,12 @@
         allowInsecure: allowInsecure,
         fingerprint: fp
       };
+      if (vcn) {
+        streamSettings.tlsSettings.verifyPeerCertByName = vcn;
+      }
+      if (pcs) {
+        streamSettings.tlsSettings.pinnedPeerCertSha256 = pcs;
+      }
       if (alpnRaw) {
         streamSettings.tlsSettings.alpn = alpnRaw.split(',').map((s) => s.trim()).filter(Boolean);
       }
@@ -367,7 +381,7 @@
     state.activeProfileId = profile.id;
     await persistProfiles();
     if (hasKsu) {
-      const cfgB64 = toBase64(JSON.stringify(profile.config, null, 2));
+      const cfgB64 = toBase64(JSON.stringify(profile.config));
       await ksuExec(`sh ${CTL} save-profile-cfg-b64 '${profile.id}' '${cfgB64}'`);
       const res = await ksuExec(`sh ${CTL} save-config-b64 '${cfgB64}'`);
       if (res.errno !== 0) {
@@ -388,7 +402,7 @@
       renderProfiles();
       return;
     }
-    const cfgB64 = toBase64(JSON.stringify(profile.config, null, 2));
+    const cfgB64 = toBase64(JSON.stringify(profile.config));
     await ksuExec(`sh ${CTL} save-profile-cfg-b64 '${profile.id}' '${cfgB64}'`);
     const res = await ksuExec(`sh ${CTL} ping --profile=${profile.id}`);
     try {

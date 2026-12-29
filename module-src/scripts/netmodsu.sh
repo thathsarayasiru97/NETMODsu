@@ -95,43 +95,80 @@ case "$1" in
     ;;
   save-config-b64)
     B64="$2"
-    printf '%s' "$B64" | base64 -d > "$CONFIG_FILE.tmp" 2>/dev/null
-    if "$XRAY_BIN" run -test -c "$CONFIG_FILE.tmp" >/dev/null 2>&1; then
-      mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
+    if [ -z "$B64" ]; then
+      printf '{"ok":false,"error":"Empty config payload"}\n'
+      exit 1
+    fi
+    TMP_CFG="$DATA_DIR/config.$$.tmp.json"
+    if ! printf '%s' "$B64" | decode_b64 > "$TMP_CFG" || [ ! -s "$TMP_CFG" ]; then
+      rm -f "$TMP_CFG"
+      printf '{"ok":false,"error":"Failed to decode Base64 config payload"}\n'
+      exit 1
+    fi
+    if "$XRAY_BIN" run -test -format json -c "$TMP_CFG" >/dev/null 2>&1; then
+      mv "$TMP_CFG" "$CONFIG_FILE"
       log_msg "Updated Xray config.json"
       sh "$SCRIPT_DIR/netmodsu.sh" restart >/dev/null 2>&1
       printf '{"ok":true}\n'
     else
-      ERR=$("$XRAY_BIN" run -test -c "$CONFIG_FILE.tmp" 2>&1 | tail -n 3 | tr '\n' ' ' | sed 's/"/\\"/g')
-      rm -f "$CONFIG_FILE.tmp"
+      ERR=$("$XRAY_BIN" run -test -format json -c "$TMP_CFG" 2>&1 | tail -n 3 | tr '\n' ' ' | sed 's/"/\\"/g')
+      rm -f "$TMP_CFG"
       printf '{"ok":false,"error":"%s"}\n' "$ERR"
       exit 1
     fi
     ;;
   save-settings-b64)
     B64="$2"
-    printf '%s' "$B64" | base64 -d > "$SETTINGS_FILE.tmp" 2>/dev/null && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
-    log_msg "Updated settings.json"
-    sh "$SCRIPT_DIR/netmodsu.sh" sync >/dev/null 2>&1
-    cat "$SETTINGS_FILE"
+    TMP_SET="$DATA_DIR/settings.$$.tmp.json"
+    if [ -n "$B64" ] && printf '%s' "$B64" | decode_b64 > "$TMP_SET" && [ -s "$TMP_SET" ]; then
+      mv "$TMP_SET" "$SETTINGS_FILE"
+      log_msg "Updated settings.json"
+      sh "$SCRIPT_DIR/netmodsu.sh" sync >/dev/null 2>&1
+      cat "$SETTINGS_FILE"
+    else
+      rm -f "$TMP_SET"
+      printf '{"ok":false,"error":"Failed to save settings"}\n'
+      exit 1
+    fi
     ;;
   save-profiles-b64)
     B64="$2"
-    printf '%s' "$B64" | base64 -d > "$PROFILES_FILE.tmp" 2>/dev/null && mv "$PROFILES_FILE.tmp" "$PROFILES_FILE"
-    printf '{"ok":true}\n'
+    TMP_PROF="$DATA_DIR/profiles.$$.tmp.json"
+    if [ -n "$B64" ] && printf '%s' "$B64" | decode_b64 > "$TMP_PROF" && [ -s "$TMP_PROF" ]; then
+      mv "$TMP_PROF" "$PROFILES_FILE"
+      printf '{"ok":true}\n'
+    else
+      rm -f "$TMP_PROF"
+      printf '{"ok":false,"error":"Failed to save profiles"}\n'
+      exit 1
+    fi
     ;;
   save-profile-cfg-b64)
     PROF_ID=$(printf '%s' "$2" | tr -cd 'a-zA-Z0-9_-')
     B64="$3"
-    [ -n "$PROF_ID" ] && printf '%s' "$B64" | base64 -d > "$PROFILES_DIR/$PROF_ID.json" 2>/dev/null
-    printf '{"ok":true}\n'
+    TMP_PCFG="$PROFILES_DIR/${PROF_ID}.$$.tmp.json"
+    if [ -n "$PROF_ID" ] && [ -n "$B64" ] && printf '%s' "$B64" | decode_b64 > "$TMP_PCFG" && [ -s "$TMP_PCFG" ]; then
+      mv "$TMP_PCFG" "$PROFILES_DIR/$PROF_ID.json"
+      printf '{"ok":true}\n'
+    else
+      rm -f "$TMP_PCFG"
+      printf '{"ok":false,"error":"Failed to save profile config"}\n'
+      exit 1
+    fi
     ;;
   save-bypass-b64)
     B64="$2"
-    printf '%s' "$B64" | base64 -d > "$BYPASS_FILE.tmp" 2>/dev/null && mv "$BYPASS_FILE.tmp" "$BYPASS_FILE"
-    log_msg "Updated per-app bypass UIDs"
-    sh "$SCRIPT_DIR/netmodsu.sh" sync >/dev/null 2>&1
-    printf '{"ok":true}\n'
+    TMP_BYP="$DATA_DIR/bypass.$$.tmp"
+    if printf '%s' "$B64" | decode_b64 > "$TMP_BYP"; then
+      mv "$TMP_BYP" "$BYPASS_FILE"
+      log_msg "Updated per-app bypass UIDs"
+      sh "$SCRIPT_DIR/netmodsu.sh" sync >/dev/null 2>&1
+      printf '{"ok":true}\n'
+    else
+      rm -f "$TMP_BYP"
+      printf '{"ok":false,"error":"Failed to save bypass UIDs"}\n'
+      exit 1
+    fi
     ;;
   list-apps)
     pm list packages -3 -U 2>/dev/null | sed 's/^package://' | awk '{
