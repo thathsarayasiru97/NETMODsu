@@ -18,6 +18,36 @@ if ! : > "$OUT_FILE" 2>/dev/null; then
   exit 1
 fi
 
+DBG_PID=""
+DBG_CFG="$DATA_DIR/.dbg_cfg.$$.json"
+DBG_LOG="$DATA_DIR/.dbg_xray.$$.log"
+PROBE_OUT="$DATA_DIR/.dbg_probe.$$.txt"
+
+cleanup_dbg() {
+  if [ -n "$DBG_PID" ] && kill -0 "$DBG_PID" 2>/dev/null; then
+    kill "$DBG_PID" 2>/dev/null
+    sleep 1
+    kill -9 "$DBG_PID" 2>/dev/null
+  fi
+  rm -f "$DBG_CFG" "$DBG_LOG" "$PROBE_OUT"
+}
+trap cleanup_dbg EXIT
+
+run_probe() {
+  LABEL="$1"
+  shift
+  echo "--- $LABEL ---"
+  : > "$PROBE_OUT"
+  "$CURL_BIN" "$@" > "$PROBE_OUT" 2>&1
+  PEC=$?
+  tail -n 35 "$PROBE_OUT"
+  echo "$LABEL exit=$PEC"
+}
+
+mask_secrets() {
+  sed -E 's/("id"[[:space:]]*:[[:space:]]*")([^"]{6})[^"]*(")/\1\2******\3/g; s/("publicKey"[[:space:]]*:[[:space:]]*")([^"]{6})[^"]*(")/\1\2******\3/g; s/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/********-****-****-****-************/g'
+}
+
 {
   echo "============================================================"
   echo "  NETMODsu Diagnostic Debug Report"
@@ -83,6 +113,23 @@ fi
   echo "private_dns_specifier=$(settings get global private_dns_specifier 2>/dev/null)"
   echo ""
 
+  echo "[4b] CARRIER DNS & RUNTIME CONFIG"
+  echo "detected_carrier_dns: $(get_carrier_dns)"
+  echo "saved_runtime_dns: $(cat "$RUNTIME_DNS_FILE" 2>/dev/null || echo '(none)')"
+  SRV_HOST=$(get_server_host "$CONFIG_FILE")
+  SRV_PORT=$(get_server_port "$CONFIG_FILE")
+  SRV_SNI=$(get_server_sni "$CONFIG_FILE")
+  echo "vless_server: ${SRV_HOST:-unknown}:${SRV_PORT:-443} sni=${SRV_SNI:-none}"
+  if [ -s "$RUNTIME_CFG" ]; then
+    echo "--- xray test runtime_config.json ---"
+    "$XRAY_BIN" run -test -format json -c "$RUNTIME_CFG" 2>&1
+    echo "--- sanitized runtime_config.json ---"
+    mask_secrets < "$RUNTIME_CFG" 2>/dev/null
+  else
+    echo "(no runtime_config.json)"
+  fi
+  echo ""
+
   echo "[5] IPTABLES & IP6TABLES"
   echo "--- iptables -t mangle -L -v -n ---"
   iptables -w 5 -t mangle -L -v -n 2>&1
@@ -109,15 +156,126 @@ fi
   echo ""
 
   echo "[7] LIVE CONNECTIVITY & CURL PROBES"
-  echo "--- Probe A: HTTP 204 via SOCKS5 (127.0.0.1:10808) ---"
-  "$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -v -o /dev/null --connect-timeout 6 --max-time 8 "http://cp.cloudflare.com/generate_204" 2>&1 | tail -n 35
-  echo "Probe A exit=$?"
-  echo "--- Probe B: HTTPS 204 via SOCKS5 (127.0.0.1:10808) ---"
-  "$CURL_BIN" --socks5-hostname 127.0.0.1:10808 -v -o /dev/null --connect-timeout 6 --max-time 8 "https://cp.cloudflare.com/generate_204" 2>&1 | tail -n 35
-  echo "Probe B exit=$?"
-  echo "--- Probe C: Direct HTTPS check (--noproxy '*') ---"
-  "$CURL_BIN" --noproxy '*' -I --connect-timeout 5 --max-time 6 "https://cp.cloudflare.com/generate_204" 2>&1 | tail -n 20
-  echo "Probe C exit=$?"
+  run_probe "Probe A: HTTP 204 via active SOCKS5 (127.0.0.1:10808)" \
+    --socks5-hostname 127.0.0.1:10808 -v -o /dev/null --connect-timeout 6 --max-time 8 "http://cp.cloudflare.com/generate_204"
+  run_probe "Probe B: HTTPS 204 via active SOCKS5 (127.0.0.1:10808)" \
+    --socks5-hostname 127.0.0.1:10808 -v -o /dev/null --connect-timeout 6 --max-time 8 "https://cp.cloudflare.com/generate_204"
+  run_probe "Probe C: Unmarked HTTPS check (--noproxy '*')" \
+    --noproxy '*' -I --connect-timeout 5 --max-time 6 "https://cp.cloudflare.com/generate_204"
+  echo ""
+
+  echo "[7b] ISOLATED XRAY DEBUG TRACE (loglevel=debug, direct mark=0x02000000)"
+  SRC_CFG="$CONFIG_FILE"
+  [ -s "$RUNTIME_CFG" ] && SRC_CFG="$RUNTIME_CFG"
+  if [ -x "$XRAY_BIN" ] && [ -s "$SRC_CFG" ]; then
+    awk -v dbglog="$DBG_LOG" '
+      { gsub(/\r/, ""); s = s $0 "\n" }
+      END {
+        out = s
+        sub(/"loglevel"[ \t]*:[ \t]*"[^"]*"/, "\"loglevel\":\"debug\"", out)
+        sub(/"error"[ \t]*:[ \t]*"[^"]*"/, "\"error\":\"" dbglog "\"", out)
+        sub(/"port"[ \t]*:[ \t]*10808/, "\"port\":10898", out)
+        sub(/"port"[ \t]*:[ \t]*12345/, "\"port\":12398", out)
+        ib = index(out, "\"inbounds\"")
+        if (ib > 0) {
+          pre = substr(out, 1, ib + 9)
+          post = substr(out, ib + 10)
+          lb = index(post, "[")
+          if (lb > 0) {
+            inj = "{\"tag\":\"direct-probe-in\",\"port\":10897,\"listen\":\"127.0.0.1\",\"protocol\":\"socks\",\"settings\":{\"auth\":\"noauth\",\"udp\":true}},"
+            out = pre substr(post, 1, lb) inj substr(post, lb + 1)
+          }
+        }
+        ob = index(out, "\"outbounds\"")
+        if (ob > 0) {
+          rest = substr(out, ob + 11)
+          lb = index(rest, "[")
+          if (lb > 0) {
+            depth = 0
+            in_str = 0
+            esc = 0
+            end_pos = 0
+            for (i = lb; i <= length(rest); i++) {
+              ch = substr(rest, i, 1)
+              if (in_str) {
+                if (esc) { esc = 0 }
+                else if (ch == "\\") { esc = 1 }
+                else if (ch == "\"") { in_str = 0 }
+              } else {
+                if (ch == "\"") { in_str = 1 }
+                else if (ch == "[") { depth++ }
+                else if (ch == "]") {
+                  depth--
+                  if (depth == 0) { end_pos = i; break }
+                }
+              }
+            }
+            if (end_pos > lb) {
+              oinj = ",{\"tag\":\"direct-dns-probe\",\"protocol\":\"freedom\",\"settings\":{\"domainStrategy\":\"UseIPv4\"},\"streamSettings\":{\"sockopt\":{\"mark\":33554432}}}"
+              out = substr(out, 1, ob + 10 + end_pos - 1) oinj substr(rest, end_pos)
+            }
+          }
+        }
+        rb = index(out, "\"rules\"")
+        if (rb > 0) {
+          pre = substr(out, 1, rb + 6)
+          post = substr(out, rb + 7)
+          lb = index(post, "[")
+          if (lb > 0) {
+            rinj = "{\"type\":\"field\",\"inboundTag\":[\"direct-probe-in\"],\"outboundTag\":\"direct-dns-probe\"},"
+            out = pre substr(post, 1, lb) rinj substr(post, lb + 1)
+          }
+        }
+        printf "%s", out
+      }
+    ' "$SRC_CFG" > "$DBG_CFG" 2>/dev/null
+
+    echo "--- source config: $SRC_CFG ---"
+    echo "--- isolated debug config test ---"
+    "$XRAY_BIN" run -test -format json -c "$DBG_CFG" 2>&1
+    if "$XRAY_BIN" run -test -format json -c "$DBG_CFG" >/dev/null 2>&1; then
+      : > "$DBG_LOG"
+      "$XRAY_BIN" run -format json -c "$DBG_CFG" >/dev/null 2>>"$DBG_LOG" &
+      DBG_PID=$!
+      sleep 2
+      if kill -0 "$DBG_PID" 2>/dev/null; then
+        run_probe "Trace 1: Direct IP literal (http://1.1.1.1/cdn-cgi/trace via direct mark 0x02000000)" \
+          --socks5-hostname 127.0.0.1:10897 -v --connect-timeout 6 --max-time 8 "http://1.1.1.1/cdn-cgi/trace"
+        run_probe "Trace 2: Direct DNS + HTTP (http://cp.cloudflare.com/generate_204 via direct)" \
+          --socks5-hostname 127.0.0.1:10897 -v -o /dev/null --connect-timeout 6 --max-time 8 "http://cp.cloudflare.com/generate_204"
+        if [ -n "$SRV_HOST" ]; then
+          run_probe "Trace 3: Direct TLS cert check (https://${SRV_HOST}:${SRV_PORT}/ insecure=-k)" \
+            --socks5-hostname 127.0.0.1:10897 -vI -k --connect-timeout 6 --max-time 8 "https://${SRV_HOST}:${SRV_PORT}/"
+          if [ -n "$SRV_SNI" ] && [ "$SRV_SNI" != "$SRV_HOST" ]; then
+            run_probe "Trace 4: Direct STRICT TLS with profile SNI (${SRV_SNI} -> ${SRV_HOST}:${SRV_PORT})" \
+              --socks5-hostname 127.0.0.1:10897 -vI --connect-to "${SRV_SNI}:${SRV_PORT}:${SRV_HOST}:${SRV_PORT}" --connect-timeout 6 --max-time 8 "https://${SRV_SNI}:${SRV_PORT}/"
+          fi
+        fi
+        run_probe "Trace 5: Full VLESS proxy tunnel (http://cp.cloudflare.com/generate_204 via 10898)" \
+          --socks5-hostname 127.0.0.1:10898 -vI --connect-timeout 8 --max-time 10 "http://cp.cloudflare.com/generate_204"
+      else
+        echo "ERROR: isolated debug Xray exited early"
+      fi
+      if [ -n "$DBG_PID" ] && kill -0 "$DBG_PID" 2>/dev/null; then
+        kill "$DBG_PID" 2>/dev/null
+        sleep 1
+        kill -9 "$DBG_PID" 2>/dev/null
+        DBG_PID=""
+      fi
+      echo "--- isolated xray debug log (last 160 lines, secrets masked) ---"
+      if [ -s "$DBG_LOG" ]; then
+        tail -n 160 "$DBG_LOG" | mask_secrets
+      else
+        echo "(empty debug log)"
+      fi
+      cleanup_dbg
+    else
+      echo "ERROR: isolated debug config failed validation"
+      rm -f "$DBG_CFG" "$DBG_LOG"
+    fi
+  else
+    echo "(missing xray binary or config)"
+  fi
   echo ""
 
   echo "[8] LOGS"

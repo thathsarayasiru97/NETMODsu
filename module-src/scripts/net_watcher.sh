@@ -3,6 +3,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/common.sh"
 
 LAST_DECISION=""
+LAST_DNS_ATTEMPT=""
 
 write_runtime() {
   ACTIVE="$1"
@@ -41,6 +42,14 @@ sync_state() {
 
   CUR_KEY="${SHOULD_PROXY}_${NET_TYPE}_${MODE}_${ENABLED}"
   if [ "$SHOULD_PROXY" = "true" ]; then
+    CUR_DNS=$(get_carrier_dns)
+    OLD_DNS=$(cat "$RUNTIME_DNS_FILE" 2>/dev/null)
+    if [ -n "$CUR_DNS" ] && [ "$CUR_DNS" != "$OLD_DNS" ] && [ "$CUR_DNS" != "$LAST_DNS_ATTEMPT" ]; then
+      LAST_DNS_ATTEMPT="$CUR_DNS"
+      log_msg "Carrier DNS updated (${OLD_DNS:-none} -> $CUR_DNS); reloading Xray"
+      sh "$SCRIPT_DIR/netmodsu.sh" reload-xray >/dev/null 2>&1
+      is_proc_running "$XRAY_PID" "xray" && XRAY_UP="true" || XRAY_UP="false"
+    fi
     if [ ! -f "$DATA_DIR/tproxy.active" ] || [ "$CUR_KEY" != "$LAST_DECISION" ]; then
       if sh "$SCRIPT_DIR/tproxy.sh" apply; then
         ACTIVE="true"

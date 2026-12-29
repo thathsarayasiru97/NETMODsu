@@ -18,16 +18,19 @@ start_xray() {
   if grep -Eq '"mark"[[:space:]]*:[[:space:]]*255|https\+local://' "$CONFIG_FILE" 2>/dev/null; then
     log_msg "WARN: config.json uses legacy mark 255 or https+local DNS; open WebUI to auto-upgrade"
   fi
+  # Build runtime_config.json with active carrier DNS for VLESS host bootstrap
+  CFG_TO_RUN=$(build_runtime_config)
+  CUR_DNS=$(get_carrier_dns)
   # Keep xray.log bounded and mark fresh starts clearly
   if [ -f "$XRAY_LOG" ] && [ "$(wc -l < "$XRAY_LOG" 2>/dev/null || echo 0)" -gt 300 ]; then
     tail -n 100 "$XRAY_LOG" > "$XRAY_LOG.tmp" && mv "$XRAY_LOG.tmp" "$XRAY_LOG"
   fi
-  printf '=== NETMODsu starting Xray (%s) ===\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo boot)" >> "$XRAY_LOG"
-  nohup "$XRAY_BIN" run -format json -c "$CONFIG_FILE" >/dev/null 2>>"$XRAY_LOG" &
+  printf '=== NETMODsu starting Xray (%s) cfg=%s dns=%s ===\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo boot)" "$CFG_TO_RUN" "${CUR_DNS:-none}" >> "$XRAY_LOG"
+  nohup "$XRAY_BIN" run -format json -c "$CFG_TO_RUN" >/dev/null 2>>"$XRAY_LOG" &
   echo $! > "$XRAY_PID"
   sleep 1
   if is_proc_running "$XRAY_PID" "xray"; then
-    log_msg "Xray started (PID $(cat "$XRAY_PID"))"
+    log_msg "Xray started (PID $(cat "$XRAY_PID"), dns=${CUR_DNS:-none})"
     return 0
   else
     log_msg "ERROR: Xray failed to start. Check xray.log"
@@ -90,6 +93,13 @@ case "$1" in
     start_watcher
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
+  reload-xray)
+    # Reloads Xray & TPROXY without stopping net_watcher.sh
+    sh "$SCRIPT_DIR/tproxy.sh" clear >/dev/null 2>&1
+    stop_xray
+    start_xray
+    sh "$SCRIPT_DIR/tproxy.sh" apply >/dev/null 2>&1
+    ;;
   sync)
     if ! is_proc_running "$XRAY_PID" "xray" && is_config_ready; then
       start_xray
@@ -122,6 +132,7 @@ case "$1" in
     fi
     if "$XRAY_BIN" run -test -format json -c "$TMP_CFG" >/dev/null 2>&1; then
       mv "$TMP_CFG" "$CONFIG_FILE"
+      rm -f "$RUNTIME_DNS_FILE" "$RUNTIME_CFG"
       log_msg "Updated Xray config.json"
       sh "$SCRIPT_DIR/netmodsu.sh" restart >/dev/null 2>&1
       printf '{"ok":true}\n'

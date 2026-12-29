@@ -9,6 +9,7 @@ MODDIR="$(dirname "$SCRIPT_DIR")"
 DATA_DIR="/data/adb/netmodsu"
 PROFILES_DIR="$DATA_DIR/profiles"
 CONFIG_FILE="$DATA_DIR/config.json"
+RUNTIME_CFG="$DATA_DIR/runtime_config.json"
 PROFILES_FILE="$DATA_DIR/profiles.json"
 SETTINGS_FILE="$DATA_DIR/settings.json"
 STATE_FILE="$DATA_DIR/state"
@@ -169,6 +170,8 @@ get_network_info() {
   printf '%s %s' "$NET_TYPE" "${IFACE:-none}"
 }
 
+RUNTIME_DNS_FILE="$DATA_DIR/.runtime_dns"
+
 get_enabled_state() {
   if [ -f "$STATE_FILE" ]; then
     ST=$(tr -d '[:space:]' < "$STATE_FILE" 2>/dev/null)
@@ -177,3 +180,211 @@ get_enabled_state() {
     echo "1"
   fi
 }
+
+is_ip_literal() {
+  case "$1" in
+    *:*) return 0 ;;
+    ""|*[!0-9.]*) return 1 ;;
+  esac
+  printf '%s' "$1" | awk -F. 'NF==4 && $1>=0 && $1<=255 && $2>=0 && $2<=255 && $3>=0 && $3<=255 && $4>=0 && $4<=255 { exit 0 } { exit 1 }'
+}
+
+get_carrier_dns() {
+  ACTIVE_IF=$(get_network_info | awk '{print $2}')
+  RAW_DNS=""
+  DUMP=$(dumpsys connectivity 2>/dev/null)
+  if [ -n "$DUMP" ]; then
+    # Prefer the NetworkAgentInfo line matching the active interface
+    if [ -n "$ACTIVE_IF" ] && [ "$ACTIVE_IF" != "none" ]; then
+      RAW_DNS=$(printf '%s\n' "$DUMP" | awk -v iface="$ACTIVE_IF" '
+        index($0, "InterfaceName: " iface " ") > 0 && index($0, "DnsAddresses: [") > 0 {
+          s = $0
+          p = index(s, "DnsAddresses: [")
+          s = substr(s, p + 15)
+          e = index(s, "]")
+          if (e > 0) print substr(s, 1, e - 1)
+        }
+      ')
+    fi
+    # Fallback to any active network DnsAddresses entry
+    if [ -z "$RAW_DNS" ]; then
+      RAW_DNS=$(printf '%s\n' "$DUMP" | awk '
+        index($0, "DnsAddresses: [") > 0 {
+          s = $0
+          p = index(s, "DnsAddresses: [")
+          s = substr(s, p + 15)
+          e = index(s, "]")
+          if (e > 0) print substr(s, 1, e - 1)
+        }
+      ' | head -n 3)
+    fi
+  fi
+
+  # Extract unique valid IPv4 addresses (excluding 0.x and 127.x)
+  DNS_IPS=$(printf '%s\n' "$RAW_DNS" | tr ',/ \t' '\n\n\n\n' | awk '
+    /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {
+      split($0, o, ".")
+      if (o[1] >= 1 && o[1] <= 223 && o[1] != 127 && o[2] <= 255 && o[3] <= 255 && o[4] <= 255) {
+        if (!seen[$0]++) print $0
+      }
+    }
+  ' | tr '\n' ' ' | sed 's/[[:space:]]*$//')
+
+  # Fallback to legacy Android net.dns properties
+  if [ -z "$DNS_IPS" ]; then
+    for PROP in net.dns1 net.dns2; do
+      VAL=$(getprop "$PROP" 2>/dev/null | tr -d '[:space:]')
+      if [ -n "$VAL" ] && is_ip_literal "$VAL"; then
+        case "$VAL" in
+          *:*) ;;
+          0.*|127.*) ;;
+          *)
+            case " $DNS_IPS " in
+              *" $VAL "*) ;;
+              *) DNS_IPS="${DNS_IPS:+$DNS_IPS }$VAL" ;;
+            esac
+            ;;
+        esac
+      fi
+    done
+  fi
+
+  printf '%s' "$DNS_IPS"
+}
+
+get_server_host() {
+  CFG="${1:-$CONFIG_FILE}"
+  [ -f "$CFG" ] || return 0
+  awk '
+    { gsub(/\r/, ""); s = s $0 }
+    END {
+      p = index(s, "\"protocol\":\"vless\"")
+      if (p == 0) p = index(s, "\"protocol\": \"vless\"")
+      if (p == 0) p = index(s, "\"tag\":\"proxy\"")
+      if (p == 0) p = index(s, "\"tag\": \"proxy\"")
+      if (p == 0) exit 1
+      rest = substr(s, p)
+      sp = index(rest, "\"settings\"")
+      if (sp > 0) rest = substr(rest, sp)
+      ap = index(rest, "\"address\"")
+      if (ap == 0) exit 1
+      rest = substr(rest, ap + 9)
+      sub(/^[ \t]*:[ \t]*"/, "", rest)
+      q = index(rest, "\"")
+      if (q > 0) print substr(rest, 1, q - 1)
+    }
+  ' "$CFG" 2>/dev/null
+}
+
+get_server_port() {
+  CFG="${1:-$CONFIG_FILE}"
+  [ -f "$CFG" ] || { printf '443'; return 0; }
+  PORT=$(awk '
+    { gsub(/\r/, ""); s = s $0 }
+    END {
+      p = index(s, "\"protocol\":\"vless\"")
+      if (p == 0) p = index(s, "\"protocol\": \"vless\"")
+      if (p == 0) p = index(s, "\"tag\":\"proxy\"")
+      if (p == 0) p = index(s, "\"tag\": \"proxy\"")
+      if (p == 0) exit 1
+      rest = substr(s, p)
+      sp = index(rest, "\"settings\"")
+      if (sp > 0) rest = substr(rest, sp)
+      pp = index(rest, "\"port\"")
+      if (pp == 0) exit 1
+      rest = substr(rest, pp + 6)
+      sub(/^[ \t]*:[ \t]*/, "", rest)
+      match(rest, /^[0-9]+/)
+      if (RLENGTH > 0) print substr(rest, RSTART, RLENGTH)
+    }
+  ' "$CFG" 2>/dev/null)
+  printf '%s' "${PORT:-443}"
+}
+
+get_server_sni() {
+  CFG="${1:-$CONFIG_FILE}"
+  [ -f "$CFG" ] || return 0
+  awk '
+    { gsub(/\r/, ""); s = s $0 }
+    END {
+      p = index(s, "\"serverName\"")
+      if (p == 0) exit 1
+      rest = substr(s, p + 12)
+      sub(/^[ \t]*:[ \t]*"/, "", rest)
+      q = index(rest, "\"")
+      if (q > 0) print substr(rest, 1, q - 1)
+    }
+  ' "$CFG" 2>/dev/null
+}
+
+build_runtime_config() {
+  if [ ! -s "$CONFIG_FILE" ]; then
+    printf '%s' "$CONFIG_FILE"
+    return 1
+  fi
+
+  SERVER_HOST=$(get_server_host "$CONFIG_FILE")
+  CARRIER_DNS=$(get_carrier_dns)
+  TMP_RT="$RUNTIME_CFG.$$.tmp.json"
+
+  INJECT=""
+  if [ -n "$SERVER_HOST" ] && ! is_ip_literal "$SERVER_HOST" && [ -n "$CARRIER_DNS" ]; then
+    for DIP in $CARRIER_DNS; do
+      INJECT="${INJECT}{\"address\":\"${DIP}\",\"port\":53,\"domains\":[\"full:${SERVER_HOST}\"]},"
+    done
+  fi
+
+  # Inject active carrier DNS ahead of public bootstrap resolvers and ensure
+  # the final 8.8.8.8 domain-pinned bootstrap entry has skipFallback + finalQuery
+  # so a UDP:53 failure cannot silently deadlock into DoH over proxy.
+  awk -v inject="$INJECT" -v host="$SERVER_HOST" '
+    {
+      gsub(/\r/, "")
+      s = s $0 "\n"
+    }
+    END {
+      out = s
+      if (inject != "") {
+        k = "\"servers\""
+        p = index(out, k)
+        if (p > 0) {
+          before = substr(out, 1, p + length(k) - 1)
+          after = substr(out, p + length(k))
+          lb = index(after, "[")
+          if (lb > 0) {
+            out = before substr(after, 1, lb) inject substr(after, lb + 1)
+          }
+        }
+      }
+      if (host != "") {
+        target1 = "{\"address\":\"8.8.8.8\",\"port\":53,\"domains\":[\"full:" host "\"]}"
+        repl = "{\"address\":\"8.8.8.8\",\"port\":53,\"domains\":[\"full:" host "\"],\"skipFallback\":true,\"finalQuery\":true}"
+        tp = index(out, target1)
+        if (tp > 0) {
+          out = substr(out, 1, tp - 1) repl substr(out, tp + length(target1))
+        } else {
+          target2 = "{\"address\": \"8.8.8.8\", \"port\": 53, \"domains\": [\"full:" host "\"]}"
+          tp = index(out, target2)
+          if (tp > 0) {
+            out = substr(out, 1, tp - 1) repl substr(out, tp + length(target2))
+          }
+        }
+      }
+      printf "%s", out
+    }
+  ' "$CONFIG_FILE" > "$TMP_RT" 2>/dev/null
+
+  if [ -s "$TMP_RT" ] && "$XRAY_BIN" run -test -format json -c "$TMP_RT" >/dev/null 2>&1; then
+    mv "$TMP_RT" "$RUNTIME_CFG"
+    chmod 0600 "$RUNTIME_CFG" 2>/dev/null
+    printf '%s' "$CARRIER_DNS" > "$RUNTIME_DNS_FILE"
+    printf '%s' "$RUNTIME_CFG"
+    return 0
+  fi
+
+  rm -f "$TMP_RT"
+  log_msg "WARN: runtime_config.json validation failed; falling back to config.json"
+  printf '%s' "$CONFIG_FILE"
+  return 0
+}
+

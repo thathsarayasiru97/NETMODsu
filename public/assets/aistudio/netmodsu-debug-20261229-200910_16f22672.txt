@@ -1,0 +1,816 @@
+============================================================
+  NETMODsu Diagnostic Debug Report
+  Generated: Tue Dec 29 20:09:10 +0530 2026
+============================================================
+
+[1] DEVICE & KERNELSU INFO
+uname: Linux localhost 4.19.325-cip137-st21-perf-g05181eeea7d7 #42 SMP PREEMPT Thu Dec 24 08:44:41 CST 2026 aarch64 Toybox
+id: uid=0(root) gid=0(root) groups=0(root) context=u:r:ksu:s0
+selinux: Enforcing
+model: OnePlus 701SO
+android: 17 (SDK 37)
+ksu_ver: ksud 3.4.2-405-gb810f4c6 (uapi: 6)
+busybox: /data/adb/ksu/bin/busybox
+base64: /system/bin/base64
+
+[2] MODULE & BINARIES
+id=netmodsu
+name=NETMODsu
+version=v1.0.7
+versionCode=10007
+author=NETMODsu
+description=Auto-boot VLESS (Xray) transparent proxy with Mobile-Data-Only mode, live toggle, NetMod-style real ping, built-in speedtest, and Material 3 WebUI.
+--- bin/ ---
+total 53808
+drwxr-xr-x 2 root root     4096 2026-12-29 20:06 .
+drwxr-xr-x 6 root root     4096 2026-12-29 20:06 ..
+-rwxr-xr-x 1 root root 10258200 2026-12-29 20:06 curl
+-rwxr-xr-x 1 root root  2244979 2026-12-29 20:06 geoip.dat
+-rwxr-xr-x 1 root root  7756628 2026-12-29 20:06 geosite.dat
+-rwxr-xr-x 1 root root 34791768 2026-12-29 20:06 xray
+--- xray version ---
+Xray 26.12.22 (Xray, Penetrates Everything.) cb0b20e (go1.27.5 android/arm64)
+A unified platform for anti-censorship.
+--- curl version ---
+curl 8.24.0 (aarch64-pc-linux-gnu) libcurl/8.24.0 OpenSSL/4.1.1 zlib/1.3.1.zlib-ng brotli/1.2.1 zstd/1.6.0 c-ares/1.34.9 libidn2/2.3.8 libpsl/0.23.3 libssh2/1.11.1 nghttp2/1.71.0 ngtcp2/1.26.0 nghttp3/1.19.0
+Release-Date: 2026-12-09
+Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns mqtt mqtts pop3 pop3s rtsp scp sftp smtp smtps telnet tftp ws wss
+
+[3] PROCESSES & SOCKETS
+USER           PID  PPID        VSZ    RSS WCHAN            ADDR S NAME                       
+root          6948     1   12365968  35436 futex_wait_queue_me 0 S xray
+--- pid files & cmdlines ---
+/data/adb/netmodsu/xray.pid=6948 cmd=/data/adb/modules/netmodsu/bin/xray run -format json -c /data/adb/netmodsu/config.json 
+/data/adb/netmodsu/watcher.pid=7192 cmd=sh /data/adb/modules/netmodsu/scripts/net_watcher.sh 
+--- listening ports (10808 / 12345) ---
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=158))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=157))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=156))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=155))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=154))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=153))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=152))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=151))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=150))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=149))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=148))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=147))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=146))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=144))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=143))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=139))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=79))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=62))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=39))
+udp    UNCONN     0      0      8.8.4.4:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=58))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=51))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=42))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=142))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=141))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=140))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=138))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=137))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=136))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=17))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=134))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=133))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=132))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=131))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=130))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=120))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=34))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=31))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=30))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=29))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=28))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=25))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=21))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=15))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=14))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=13))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=129))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=128))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=127))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=126))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=125))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=124))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=123))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=122))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=121))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=119))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=117))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=116))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=115))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=114))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=113))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=112))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=111))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=110))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=109))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=108))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=106))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=105))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=104))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=103))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=102))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=101))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=99))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=98))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=97))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=96))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=95))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=94))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=91))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=93))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=92))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=90))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=89))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=88))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=87))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=86))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=85))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=84))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=83))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=82))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=81))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=80))
+udp    UNCONN     0      0      8.8.8.8:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=78))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=77))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=76))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=75))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=65))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=74))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=72))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=71))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=70))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=69))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=68))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=67))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=66))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=57))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=64))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=63))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=61))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=60))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=59))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=56))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=55))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=54))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=53))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=52))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=50))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=49))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=48))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=47))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=46))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=45))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=44))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=43))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=40))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=41))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=38))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=37))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=36))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=35))
+udp    UNCONN     0      0      202.69.205.1:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=32))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=27))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=26))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=24))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=23))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=22))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=20))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=19))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=18))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=12))
+udp    UNCONN     0      0      202.69.205.2:53                 0.0.0.0:*                   users:(("xray",pid=6948,fd=10))
+udp    UNCONN     0      0      148.113.16.44:123                0.0.0.0:*                   users:(("xray",pid=6948,fd=135))
+udp    UNCONN     0      0      148.113.16.33:123                0.0.0.0:*                   users:(("xray",pid=6948,fd=118))
+udp    UNCONN     0      0         *:48073                 *:*                   users:(("xray",pid=6948,fd=11))
+udp    UNCONN     0      0         *:38292                 *:*                   users:(("xray",pid=6948,fd=9))
+udp    UNCONN     0      0         *:40947                 *:*                   users:(("xray",pid=6948,fd=33))
+udp    UNCONN     0      0         *:12345                 *:*                   users:(("xray",pid=6948,fd=7))
+tcp    LISTEN     0      128    127.0.0.1:10808              0.0.0.0:*                   users:(("xray",pid=6948,fd=3))
+tcp    LISTEN     0      128       *:12345                 *:*                   users:(("xray",pid=6948,fd=6))
+
+[4] NETWORK, ROUTES & DNS
+net_info: mobile rmnet_data0
+--- ip route get 1.1.1.1 (unmarked) ---
+1.1.1.1 via 10.55.118.133 dev rmnet_data0 table rmnet_data0 src 10.55.118.134 uid 0 
+    cache mtu 1500 
+--- ip route get 1.1.1.1 mark 0x02000000 (xray bypass) ---
+1.1.1.1 via 10.55.118.133 dev rmnet_data0 table rmnet_data0 src 10.55.118.134 mark 0x2000000 uid 0 
+    cache mtu 1500 
+--- ip route get 1.1.1.1 mark 0x04000000 (tproxy) ---
+local 1.1.1.1 dev lo table 100 src 1.1.1.1 mark 0x4000000 uid 0 
+    cache <local> 
+--- ip -6 route get 2606:4700:4700::1111 ---
+RTNETLINK answers: Invalid argument
+--- ip route ---
+10.55.118.132/30 dev rmnet_data0 proto kernel scope link src 10.55.118.134 
+--- ip rule ---
+0:	from all lookup local 
+1000:	from all fwmark 0x4000000/0x4000000 lookup 100 
+11000:	from all iif lo oif dummy0 uidrange 0-0 lookup dummy0 
+11000:	from all iif lo oif rmnet_data0 uidrange 0-0 lookup rmnet_data0 
+15040:	from all fwmark 0x10064/0x1ffff iif lo uidrange 10195-10195 lookup rmnet_data0 
+15040:	from all fwmark 0x10064/0x1ffff iif lo uidrange 10202-10202 lookup rmnet_data0 
+15040:	from all fwmark 0x10064/0x1ffff iif lo uidrange 1010195-1010195 lookup rmnet_data0 
+15998:	from all fwmark 0x10064/0x1ffff iif lo uidrange 0-2147483647 lookup rmnet_data0 
+16000:	from all fwmark 0x10063/0x1ffff iif lo lookup local_network 
+16000:	from all fwmark 0x10064/0x1ffff iif lo lookup rmnet_data0 
+17000:	from all iif lo oif dummy0 lookup dummy0 
+17000:	from all fwmark 0xc0000/0xc0000 iif lo oif rmnet_data0 lookup rmnet_data0 
+20000:	from all fwmark 0x0/0x10000 lookup local_network 
+22040:	from all fwmark 0x64/0x1ffff iif lo uidrange 10195-10195 lookup rmnet_data0 
+22040:	from all fwmark 0x64/0x1ffff iif lo uidrange 10202-10202 lookup rmnet_data0 
+22040:	from all fwmark 0x64/0x1ffff iif lo uidrange 1010195-1010195 lookup rmnet_data0 
+22998:	from all fwmark 0x64/0x1ffff iif lo uidrange 0-2147483647 lookup rmnet_data0 
+25000:	from all fwmark 0x0/0x10000 iif lo uidrange 10195-10195 lookup rmnet_data0_local 
+25000:	from all fwmark 0x0/0x10000 iif lo uidrange 10202-10202 lookup rmnet_data0_local 
+25000:	from all fwmark 0x0/0x10000 iif lo uidrange 1010195-1010195 lookup rmnet_data0_local 
+25000:	from all fwmark 0x0/0x10000 iif lo uidrange 0-2147483647 lookup rmnet_data0_local 
+29040:	from all fwmark 0x0/0xffff iif lo uidrange 10195-10195 lookup rmnet_data0 
+29040:	from all fwmark 0x0/0xffff iif lo uidrange 10202-10202 lookup rmnet_data0 
+29040:	from all fwmark 0x0/0xffff iif lo uidrange 1010195-1010195 lookup rmnet_data0 
+29998:	from all fwmark 0x0/0xffff iif lo uidrange 0-2147483647 lookup rmnet_data0 
+31000:	from all fwmark 0xc0000/0xcffff iif lo lookup rmnet_data0 
+32000:	from all unreachable
+--- table 100 ---
+local default dev lo scope host 
+--- carrier & private dns ---
+net.dns1= net.dns2=
+  NetworkAgentInfo{network{100}  handle{432902426637}  ni{MOBILE[LTE] CONNECTED extra: default} created=2026-12-29T14:37:45.287Z Score(Policies : TRANSPORT_PRIMARY&EVER_EVALUATED ; KeepConnected : 0)  created 3889739  lp{{InterfaceName: rmnet_data0 LinkAddresses: [ 10.55.118.134/30 ] DnsAddresses: [ /202.69.205.2,/202.69.205.1 ] Domains: null MTU: 1500 TcpBufferSizes: 2097152,6291456,16777216,512000,2097152,8388608 Routes: [ 0.0.0.0/0 -> 10.55.118.133 rmnet_data0 mtu 1500,10.55.118.132/30 -> 0.0.0.0 rmnet_data0 mtu 0 ]}}  nc{[ Transports: CELLULAR Capabilities: SUPL&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=3511Kbps LinkDnBandwidth>=36475Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 4]> SubscriptionIds: {4} UnderlyingNetworks: Null]}  factorySerialNumber=5}
+private_dns_mode=null
+private_dns_specifier=null
+
+[5] IPTABLES & IP6TABLES
+--- iptables -t mangle -L -v -n ---
+Chain PREROUTING (policy ACCEPT 729K packets, 934M bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+ 1158  150K VLESS_PRE  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+
+Chain INPUT (policy ACCEPT 624K packets, 834M bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+ 1410  906K connmark_mangle_INPUT  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ 1410  906K wakeupctrl_mangle_INPUT  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ 1410  906K routectrl_mangle_INPUT  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+
+Chain FORWARD (policy ACCEPT 110K packets, 101M bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 tetherctrl_mangle_FORWARD  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+
+Chain OUTPUT (policy ACCEPT 500K packets, 389M bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+ 2194  238K connmark_mangle_OUTPUT  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ 1646  180K VLESS_OUT  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+
+Chain POSTROUTING (policy ACCEPT 610K packets, 489M bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+ 610K  489M qcom_htimer_POSTROUTING  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ 610K  489M oem_mangle_post  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ 610K  489M bw_mangle_POSTROUTING  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ 610K  489M idletimer_mangle_POSTROUTING  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ 2164  234K qcom_qos_reset_POSTROUTING  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+ 2164  234K qcom_qos_filter_POSTROUTING  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+
+Chain VLESS_OUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+  262 18154 RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/0            mark match 0x2000000/0x2000000
+    0     0 RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/8           
+  123 15181 RETURN     all  --  *      *       0.0.0.0/0            127.0.0.0/8         
+    0     0 RETURN     all  --  *      *       0.0.0.0/0            169.254.0.0/16      
+  122  9260 RETURN     all  --  *      *       0.0.0.0/0            224.0.0.0/4         
+    0     0 RETURN     all  --  *      *       0.0.0.0/0            240.0.0.0/4         
+  249 17694 MARK       udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpt:53 MARK or 0x4000000
+  249 17694 RETURN     udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpt:53
+    0     0 MARK       tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:53 MARK or 0x4000000
+    0     0 RETURN     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:53
+  507 29529 RETURN     all  --  *      *       0.0.0.0/0            10.0.0.0/8          
+    0     0 RETURN     all  --  *      *       0.0.0.0/0            172.16.0.0/12       
+    0     0 RETURN     all  --  *      *       0.0.0.0/0            192.168.0.0/16      
+  217 28453 MARK       tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            MARK or 0x4000000
+   56 51326 MARK       udp  --  *      *       0.0.0.0/0            0.0.0.0/0            MARK or 0x4000000
+
+Chain VLESS_PRE (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/0            mark match 0x2000000/0x2000000
+  516 43545 TPROXY     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            mark match 0x4000000/0x4000000 TPROXY redirect 0.0.0.0:12345 mark 0x4000000/0x4000000
+  305 69020 TPROXY     udp  --  *      *       0.0.0.0/0            0.0.0.0/0            mark match 0x4000000/0x4000000 TPROXY redirect 0.0.0.0:12345 mark 0x4000000/0x4000000
+
+Chain bw_mangle_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 RETURN     all  --  *      ipsec+  0.0.0.0/0            0.0.0.0/0           
+    0     0 RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/0            policy match dir out pol ipsec
+ 2164  234K MARK       all  --  *      *       0.0.0.0/0            0.0.0.0/0            MARK and 0xffefffff
+ 2164  234K            all  --  *      *       0.0.0.0/0            0.0.0.0/0           match bpf pinned /sys/fs/bpf/netd_shared/prog_netd_skfilter_egress_xtbpf
+
+Chain connmark_mangle_INPUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+  124 40053 CONNMARK   all  --  *      *       0.0.0.0/0            0.0.0.0/0            connmark match  0x0/0xfffff CONNMARK save mask 0xfffff
+
+Chain connmark_mangle_OUTPUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+  711 90526 CONNMARK   all  --  *      *       0.0.0.0/0            0.0.0.0/0            connmark match  0x0/0xfffff CONNMARK save mask 0xfffff
+
+Chain idletimer_mangle_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+  779 77381 IDLETIMER  all  --  *      rmnet_data0  0.0.0.0/0            0.0.0.0/0            timeout:10 label:100 send_nl_msg
+
+Chain nm_mdmprxy_icmp_pkt_marker (0 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_mark_prov_chain (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 nm_mdmprxy_pkt_skmark  udp  --  *      *       0.0.0.0/0            0.0.0.0/0            socket --transparent --nowildcard --restore-skmark
+    0     0 nm_mdmprxy_pkt_skmark  tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            socket --transparent --nowildcard --restore-skmark
+
+Chain nm_mdmprxy_mngl_post (0 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 MARK       all  --  *      *       0.0.0.0/0            0.0.0.0/0            mark match 0xf0002 MARK and 0x0
+
+Chain nm_mdmprxy_mngl_pre (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_mngl_pre_ex (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_mngl_pre_spi (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_mngl_pre_tee (0 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_pkt_forwarder (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_pkt_marker (0 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 CONNMARK   all  --  *      *       0.0.0.0/0            0.0.0.0/0            CONNMARK restore
+    0     0 nm_mdmprxy_mngl_pre  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+    0     0 nm_mdmprxy_mark_prov_chain  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+    0     0 nm_mdmprxy_mngl_pre_spi  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+    0     0 nm_mdmprxy_mngl_pre_ex  all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+    0     0 MARK       udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpt:7275 MARK set 0xf0002
+    0     0 MARK       tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:5060 MARK set 0xf0002
+    0     0 MARK       udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpt:5060 MARK set 0xf0002
+    0     0 nm_mdmprxy_pkt_forwarder  all  --  *      *       0.0.0.0/0            0.0.0.0/0            mark match 0xf0002
+    0     0 DROP      !icmp --  *      *       0.0.0.0/0            0.0.0.0/0            mark match 0xf0002
+
+Chain nm_mdmprxy_pkt_skmark (2 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+
+Chain oem_mangle_post (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain qcom_0x00000244.0 (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 MARK       all  --  *      *       0.0.0.0/0            0.0.0.0/0            MARK set 0x244
+
+Chain qcom_htimer_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain qcom_qos_filter_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 qcom_0x00000244.0  tcp  --  *      rmnet_data0  0.0.0.0/0            142.251.150.120     [goto]  tcp spt:42278 dpt:9
+
+Chain qcom_qos_reset_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+ 166K   52M MARK       all  --  *      rmnet_data+  0.0.0.0/0            0.0.0.0/0            MARK and 0x0
+
+Chain routectrl_mangle_INPUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+  400  767K MARK       all  --  rmnet_data0 *       0.0.0.0/0            0.0.0.0/0            MARK xset 0x30064/0x7fefffff
+
+Chain tetherctrl_mangle_FORWARD (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 TCPMSS     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x02/0x02 TCPMSS clamp to PMTU
+
+Chain wakeupctrl_mangle_INPUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 NFLOG      all  --  rmnet_data0 *       0.0.0.0/0            0.0.0.0/0            mark match 0x80000000/0x80000000 limit: avg 10/sec burst 5 nflog-prefix "432902426637:rmnet_data0" nflog-group 3 nflog-threshold 8
+--- ip6tables -t filter -L VLESS_V6_BLOCK -v -n ---
+Chain VLESS_V6_BLOCK (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 RETURN     all  --  *      *       ::/0                 ::/0                 mark match 0x2000000/0x2000000
+    0     0 RETURN     all  --  *      *       ::/0                 ::1                 
+    0     0 RETURN     all  --  *      *       ::/0                 fe80::/10           
+   91  7426 REJECT     all  --  *      *       ::/0                 ::/0                 reject-with icmp6-port-unreachable
+--- ip6tables -t mangle -L -v -n ---
+Chain PREROUTING (policy ACCEPT 142 packets, 11998 bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain INPUT (policy ACCEPT 97 packets, 8654 bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 connmark_mangle_INPUT  all  --  *      *       ::/0                 ::/0                
+    0     0 wakeupctrl_mangle_INPUT  all  --  *      *       ::/0                 ::/0                
+    0     0 routectrl_mangle_INPUT  all  --  *      *       ::/0                 ::/0                
+
+Chain FORWARD (policy ACCEPT 0 packets, 0 bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 tetherctrl_mangle_FORWARD  all  --  *      *       ::/0                 ::/0                
+
+Chain OUTPUT (policy ACCEPT 541 packets, 47288 bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+   96  7866 connmark_mangle_OUTPUT  all  --  *      *       ::/0                 ::/0                
+
+Chain POSTROUTING (policy ACCEPT 312 packets, 30173 bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+  311 30117 qcom_htimer_POSTROUTING  all  --  *      *       ::/0                 ::/0                
+  312 30173 oem_mangle_post  all  --  *      *       ::/0                 ::/0                
+  312 30173 bw_mangle_POSTROUTING  all  --  *      *       ::/0                 ::/0                
+  312 30173 idletimer_mangle_POSTROUTING  all  --  *      *       ::/0                 ::/0                
+    1    56 qcom_qos_reset_POSTROUTING  all  --  *      *       ::/0                 ::/0                
+    1    56 qcom_qos_filter_POSTROUTING  all  --  *      *       ::/0                 ::/0                
+
+Chain bw_mangle_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 RETURN     all  --  *      ipsec+  ::/0                 ::/0                
+    0     0 RETURN     all  --  *      *       ::/0                 ::/0                 policy match dir out pol ipsec
+    5   440 MARK       all  --  *      *       ::/0                 ::/0                 MARK and 0xffefffff
+    5   440            all  --  *      *       ::/0                 ::/0                match bpf pinned /sys/fs/bpf/netd_shared/prog_netd_skfilter_egress_xtbpf
+
+Chain connmark_mangle_INPUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 CONNMARK   all  --  *      *       ::/0                 ::/0                 connmark match  0x0/0xfffff CONNMARK save mask 0xfffff
+
+Chain connmark_mangle_OUTPUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+   30  2790 CONNMARK   all  --  *      *       ::/0                 ::/0                 connmark match  0x0/0xfffff CONNMARK save mask 0xfffff
+
+Chain idletimer_mangle_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 IDLETIMER  all  --  *      rmnet_data0  ::/0                 ::/0                 timeout:10 label:100 send_nl_msg
+
+Chain nm_mdmprxy_icmp_pkt_marker (0 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_mark_prov_chain (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 nm_mdmprxy_pkt_skmark  udp  --  *      *       ::/0                 ::/0                 socket --transparent --nowildcard --restore-skmark
+    0     0 nm_mdmprxy_pkt_skmark  tcp  --  *      *       ::/0                 ::/0                 socket --transparent --nowildcard --restore-skmark
+
+Chain nm_mdmprxy_mngl_post (0 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 MARK       all  --  *      *       ::/0                 ::/0                 mark match 0xf0002 MARK and 0x0
+
+Chain nm_mdmprxy_mngl_pre (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_mngl_pre_ex (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_mngl_pre_spi (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_mngl_pre_tee (0 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_pkt_forwarder (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain nm_mdmprxy_pkt_marker (0 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 CONNMARK   all  --  *      *       ::/0                 ::/0                 CONNMARK restore
+    0     0 nm_mdmprxy_mngl_pre  all  --  *      *       ::/0                 ::/0                
+    0     0 nm_mdmprxy_mark_prov_chain  all  --  *      *       ::/0                 ::/0                
+    0     0 nm_mdmprxy_mngl_pre_spi  all  --  *      *       ::/0                 ::/0                
+    0     0 nm_mdmprxy_mngl_pre_ex  all  --  *      *       ::/0                 ::/0                
+    0     0 MARK       udp  --  *      *       ::/0                 ::/0                 udp dpt:7275 MARK set 0xf0002
+    0     0 MARK       tcp  --  *      *       ::/0                 ::/0                 tcp dpt:5060 MARK set 0xf0002
+    0     0 MARK       udp  --  *      *       ::/0                 ::/0                 udp dpt:5060 MARK set 0xf0002
+    0     0 CONNMARK   all  --  *      *       ::/0                 ::/0                 CONNMARK save
+    0     0 nm_mdmprxy_pkt_forwarder  all  --  *      *       ::/0                 ::/0                 mark match 0xf0002
+    0     0 DROP      !ipv6-icmp --  *      *       ::/0                 ::/0                 mark match 0xf0002
+
+Chain nm_mdmprxy_pkt_skmark (2 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 RETURN     all  --  *      *       ::/0                 ::/0                
+
+Chain oem_mangle_post (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain qcom_htimer_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain qcom_qos_filter_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain qcom_qos_reset_POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 MARK       all  --  *      rmnet_data+  ::/0                 ::/0                 MARK and 0x0
+
+Chain routectrl_mangle_INPUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 MARK       all  --  rmnet_data0 *       ::/0                 ::/0                 MARK xset 0x30064/0x7fefffff
+
+Chain tetherctrl_mangle_FORWARD (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+
+Chain wakeupctrl_mangle_INPUT (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 NFLOG      all  --  rmnet_data0 *       ::/0                 ::/0                 mark match 0x80000000/0x80000000 limit: avg 10/sec burst 5 nflog-prefix "432902426637:rmnet_data0" nflog-group 3 nflog-threshold 8
+
+[6] RUNTIME, SETTINGS & SANITIZED CONFIG
+state=1
+tproxy_active=yes
+runtime.json: {"active":true,"enabled":true,"mode":"mobile_only","network":"mobile","iface":"rmnet_data0","xray_running":true,"config_ready":true,"updated_at":1798555083}
+settings.json: {"mode":"mobile_only","auto_boot":true,"ipv6_mode":"block","dns_mode":"proxy","ping_url":"https://cp.cloudflare.com/generate_204","hotspot_proxy":false,"theme":"auto"}
+bypass_uids: 
+--- xray config test ---
+Xray 26.12.22 (Xray, Penetrates Everything.) cb0b20e (go1.27.5 android/arm64)
+A unified platform for anti-censorship.
+2026/12/29 14:39:11.986803 [Info] infra/conf/serial: Reading config: &{Name:/data/adb/netmodsu/config.json Format:json}
+Configuration OK.
+--- sanitized config.json (UUID & publicKey masked) ---
+{"log":{"access":"none","error":"/data/adb/netmodsu/xray.log","loglevel":"warning"},"dns":{"tag":"dns-in","queryStrategy":"UseIPv4","servers":[{"address":"1.1.1.1","port":53,"domains":["full:free-server.techsonic.dev"]},{"address":"8.8.8.8","port":53,"domains":["full:free-server.techsonic.dev"]},"https://1.1.1.1/dns-query","8.8.8.8"]},"inbounds":[{"tag":"socks-in","port":10808,"listen":"127.0.0.1","protocol":"socks","settings":{"auth":"noauth","udp":true}},{"tag":"tproxy-in","port":12345,"listen":"0.0.0.0","protocol":"dokodemo-door","settings":{"network":"tcp,udp","followRedirect":true},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"]},"streamSettings":{"sockopt":{"tproxy":"tproxy"}}}],"outbounds":[{"tag":"proxy","protocol":"vless","settings":{"address":"free-server.techsonic.dev","port":443,"id":"e4f613******","encryption":"none"},"streamSettings":{"network":"tcp","security":"tls","sockopt":{"mark":33554432},"tlsSettings":{"serverName":"m.tiktok.com","allowInsecure":false,"fingerprint":"chrome"}}},{"tag":"direct","protocol":"freedom","streamSettings":{"sockopt":{"mark":33554432}}},{"tag":"dns-out","protocol":"dns","streamSettings":{"sockopt":{"mark":33554432}}}],"routing":{"domainStrategy":"AsIs","rules":[{"type":"field","inboundTag":["dns-in"],"network":"udp","port":53,"outboundTag":"direct"},{"type":"field","inboundTag":["dns-in"],"network":"tcp","port":443,"outboundTag":"proxy"},{"type":"field","inboundTag":["tproxy-in"],"port":53,"outboundTag":"dns-out"},{"type":"field","ip":["geoip:private"],"outboundTag":"direct"},{"type":"field","outboundTag":"proxy","network":"tcp,udp"}]}}
+[7] LIVE CONNECTIVITY & CURL PROBES
+--- Probe A: HTTP 204 via SOCKS5 (127.0.0.1:10808) ---
+Note: Using embedded CA bundle (189475 bytes)
+Note: Using embedded CA bundle, for proxies (189475 bytes)
+*   Trying 127.0.0.1:10808...
+* Opened SOCKS connection from 127.0.0.1 port 37114 to cp.cloudflare.com port 80 (via 127.0.0.1 port 10808)
+* Established connection to 127.0.0.1 (127.0.0.1 port 10808) from 127.0.0.1 port 37114 
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0> GET /generate_204 HTTP/1.1
+> Host: cp.cloudflare.com
+> User-Agent: curl/8.24.0
+> Accept: */*
+> 
+* Request completely sent off
+  0      0   0      0   0      0      0      0           00:01              0  0      0   0      0   0      0      0      0           00:02              0  0      0   0      0   0      0      0      0           00:03              0  0      0   0      0   0      0      0      0           00:04              0  0      0   0      0   0      0      0      0           00:05              0  0      0   0      0   0      0      0      0           00:07              0* Operation timed out after 8001 milliseconds with 0 bytes received
+
+* closing connection #0
+curl: (28) Operation timed out after 8001 milliseconds with 0 bytes received
+Probe A exit=0
+--- Probe B: HTTPS 204 via SOCKS5 (127.0.0.1:10808) ---
+Note: Using embedded CA bundle (189475 bytes)
+Note: Using embedded CA bundle, for proxies (189475 bytes)
+*   Trying 127.0.0.1:10808...
+* HTTPS-RR cp.cloudflare.com:443: -
+* Opened SOCKS connection from 127.0.0.1 port 38802 to cp.cloudflare.com port 443 (via 127.0.0.1 port 10808)
+* ALPN: curl offers h2,http/1.1
+} [5 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+} [1593 bytes data]
+* SSL Trust Anchors:
+*   CA Blob from configuration
+* Connection timed out after 6001 milliseconds
+* closing connection #0
+curl: (28) Connection timed out after 6001 milliseconds
+Probe B exit=0
+--- Probe C: Direct HTTPS check (--noproxy '*') ---
+curl: (28) Connection timeout after 5001 ms
+Probe C exit=0
+
+[8] LOGS
+--- module.log (last 150) ---
+[2026-12-29 18:40:13] Boot completed. Starting NETMODsu service (auto_boot=true)
+[2026-12-29 18:40:13] Xray config not yet configured; waiting for user profile
+[2026-12-29 18:40:13] Network watcher started (PID 32119)
+[2026-12-29 18:40:14] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 18:40:15] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 18:40:32] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 18:40:41] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 18:41:36] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 18:41:41] Updated settings.json
+[2026-12-29 18:41:42] Bypassing proxy (enabled=1 mode=always net=mobile iface=rmnet_data1)
+[2026-12-29 18:41:42] Bypassing proxy (enabled=1 mode=always net=mobile iface=rmnet_data1)
+[2026-12-29 18:41:44] Updated settings.json
+[2026-12-29 18:41:44] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 18:41:45] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 18:42:17] Updated settings.json
+[2026-12-29 18:42:18] Bypassing proxy (enabled=1 mode=always net=mobile iface=rmnet_data1)
+[2026-12-29 18:42:19] Bypassing proxy (enabled=1 mode=always net=mobile iface=rmnet_data1)
+[2026-12-29 18:42:43] Bypassing proxy (enabled=1 mode=always net=other iface=tun0)
+[2026-12-29 19:01:29] Bypassing proxy (enabled=1 mode=always net=none iface=none)
+[2026-12-29 19:02:03] Boot completed. Starting NETMODsu service (auto_boot=true)
+[2026-12-29 19:02:03] Xray config not yet configured; waiting for user profile
+[2026-12-29 19:02:03] Bypassing proxy (enabled=1 mode=always net=none iface=none)
+[2026-12-29 19:02:21] Bypassing proxy (enabled=1 mode=always net=mobile iface=rmnet_data0)
+[2026-12-29 19:02:34] Bypassing proxy (enabled=1 mode=always net=none iface=none)
+[2026-12-29 19:03:50] Boot completed. Starting NETMODsu service (auto_boot=true)
+[2026-12-29 19:03:50] Xray config not yet configured; waiting for user profile
+[2026-12-29 19:03:50] Network watcher started (PID 4592)
+[2026-12-29 19:03:51] Bypassing proxy (enabled=1 mode=always net=none iface=none)
+[2026-12-29 19:03:52] Bypassing proxy (enabled=1 mode=always net=none iface=none)
+[2026-12-29 19:04:05] Bypassing proxy (enabled=1 mode=always net=mobile iface=rmnet_data0)
+[2026-12-29 19:04:25] Bypassing proxy (enabled=1 mode=always net=mobile iface=rmnet_data0)
+[2026-12-29 19:05:38] Updated settings.json
+[2026-12-29 19:05:38] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data0)
+[2026-12-29 19:05:39] Updated settings.json
+[2026-12-29 19:05:39] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data0)
+[2026-12-29 19:05:40] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data0)
+[2026-12-29 19:05:41] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data0)
+[2026-12-29 19:06:27] Bypassing proxy (enabled=1 mode=mobile_only net=other iface=tun0)
+[2026-12-29 19:13:46] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 19:14:18] Boot completed. Starting NETMODsu service (auto_boot=true)
+[2026-12-29 19:14:18] Xray config not yet configured; waiting for user profile
+[2026-12-29 19:14:18] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 19:14:38] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 19:14:50] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 19:14:56] Updated Xray config.json
+[2026-12-29 19:14:58] Xray started (PID 10128)
+[2026-12-29 19:14:59] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:15:00] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:15:01] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:16:16] Bypassing proxy (enabled=1 mode=mobile_only net=other iface=tun0)
+[2026-12-29 19:16:25] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:16:27] Bypassing proxy (enabled=1 mode=mobile_only net=other iface=tun0)
+[2026-12-29 19:16:33] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:17:18] Bypassing proxy (enabled=1 mode=mobile_only net=other iface=tun0)
+[2026-12-29 19:19:13] Bypassing proxy (enabled=1 mode=mobile_only net=other iface=tun0)
+[2026-12-29 19:34:17] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 19:34:50] Boot completed. Starting NETMODsu service (auto_boot=true)
+[2026-12-29 19:34:51] Xray started (PID 29129)
+[2026-12-29 19:34:52] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 19:35:12] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:35:30] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:38:42] Bypassing proxy (enabled=1 mode=mobile_only net=other iface=tun0)
+[2026-12-29 19:57:34] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 19:58:09] Boot completed. Starting NETMODsu service (auto_boot=true)
+[2026-12-29 19:58:11] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 19:58:34] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:58:34] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:58:36] Updated Xray config.json
+[2026-12-29 19:58:38] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 19:58:38] Xray stopped
+[2026-12-29 19:58:39] Xray started (PID 19956)
+[2026-12-29 19:58:40] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:58:41] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:58:43] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:58:44] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:59:10] Updated Xray config.json
+[2026-12-29 19:59:12] Xray stopped
+[2026-12-29 19:59:13] Bypassing proxy (enabled=1 mode=mobile_only net=mobile iface=rmnet_data1)
+[2026-12-29 19:59:13] Xray started (PID 28082)
+[2026-12-29 19:59:14] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:59:16] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 19:59:17] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 20:01:02] Bypassing proxy (enabled=1 mode=mobile_only net=other iface=tun0)
+[2026-12-29 20:07:27] Boot completed. Starting NETMODsu service (auto_boot=true)
+[2026-12-29 20:07:40] Xray started (PID 6948)
+[2026-12-29 20:07:40] Network watcher started (PID 7192)
+[2026-12-29 20:07:41] TPROXY cleared
+[2026-12-29 20:07:41] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 20:07:41] TPROXY cleared
+[2026-12-29 20:07:41] Bypassing proxy (enabled=1 mode=mobile_only net=none iface=none)
+[2026-12-29 20:07:48] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 20:07:50] TPROXY applied (dns=proxy ipv6=block hotspot=false)
+[2026-12-29 20:09:30] TPROXY cleared
+[2026-12-29 20:09:30] Bypassing proxy (enabled=1 mode=mobile_only net=other iface=tun0)
+--- xray.log (last 150) ---
+2026/12/29 14:29:12.883203 [Warning] core: Xray 26.12.22 started
+2026/12/29 14:29:17.087076 [Warning] core: Xray 26.12.22 started
+2026/12/29 14:29:26.373909 [Warning] core: Xray 26.12.22 started
+2026/12/29 14:29:30.820763 [Error] [2414085636] app/dns: failed to retrieve response for connectivitycheck.gstatic.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:29:42.820618 [Error] [2054390419] app/dns: failed to retrieve response for connectivitycheck.gstatic.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:29:45.173422 [Error] [891732237] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:29:49.360747 [Error] [2054390419] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:29:50.108431 [Error] [1161362399] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:29:50.821189 [Error] [2507212183] app/dns: failed to retrieve response for connectivitycheck.gstatic.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:29:54.032073 [Error] [1371440587] app/dns: failed to retrieve response for alt8-mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:29:55.181256 [Error] [2054390419] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:29:59.371267 [Error] [2054390419] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:00.118652 [Error] [1161362399] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:04.042347 [Error] [2054390419] app/dns: failed to retrieve response for alt8-mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:06.262599 [Error] [2507761137] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:07.380087 [Error] [967088582] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:10.113969 [Error] [2304182251] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:13.120504 [Error] [2279944107] app/dns: failed to retrieve response for evoker.qzz.io. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:14.264557 [Error] [2507761137] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:15.381275 [Error] [2604877120] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:18.116017 [Error] [2501540862] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:22.267435 [Error] [3484291595] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:23.127179 [Error] [2279944107] app/dns: failed to retrieve response for evoker.qzz.io. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:23.383973 [Error] [613045168] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:26.134258 [Error] [316784888] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:28.057724 [Error] [2054390419] app/dns: failed to retrieve response for mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:30.268439 [Error] [3310267588] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:31.385744 [Error] [1479472524] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:33.126614 [Error] [1404815370] app/dns: failed to retrieve response for evoker.qzz.io. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:34.136879 [Error] [2284297839] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:35.509394 [Error] [1501547845] app/dns: failed to retrieve response for play.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:38.083457 [Error] [2255591009] app/dns: failed to retrieve response for alt7-mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:39.388610 [Error] [2256567821] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:40.060564 [Error] [2054390419] app/dns: failed to retrieve response for mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:41.264088 [Error] [34104331] app/dns: failed to retrieve response for evoker.qzz.io. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:42.138750 [Error] [742662823] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:44.667488 [Error] [4011370890] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:47.391539 [Error] [2256567821] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:47.510380 [Error] [2054390419] app/dns: failed to retrieve response for play.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:50.088063 [Error] [2507212183] app/dns: failed to retrieve response for alt7-mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:50.142970 [Error] [1995525424] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:51.761382 [Error] [2054390419] app/dns: failed to retrieve response for time.android.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:57.425071 [Error] [1143459263] app/dns: failed to retrieve response for cp.cloudflare.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:30:58.205965 [Error] [409624048] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:31:03.761726 [Error] [2960847040] app/dns: failed to retrieve response for time.android.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:31:05.377333 [Error] [1577232675] app/dns: failed to retrieve response for fundingchoicesmessages.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:31:06.018352 [Error] [2298246007] app/dns: failed to retrieve response for prod-lt-playstoregatewayadapter-pa.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:31:06.211704 [Error] [1179703594] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:31:06.243277 [Error] [3335091107] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:31:07.178796 [Error] [2054390419] app/dns: failed to retrieve response for login5.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:31:08.174421 [Error] [821025367] app/dns: failed to retrieve response for mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:31:09.426014 [Error] [2054390419] app/dns: failed to retrieve response for cp.cloudflare.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+=== NETMODsu starting Xray (2026-12-29 20:07:39) ===
+2026/12/29 14:37:40.261242 [Warning] core: Xray 26.12.22 started
+2026/12/29 14:38:05.072315 [Error] [3547816530] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:06.397251 [Error] [272961919] app/dns: failed to retrieve response for log16-normal-alisg.tiktokv.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:07.154778 [Error] [957641694] app/dns: failed to retrieve response for oec16-normal-alisg.tiktokv.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:07.154857 [Error] [2430604668] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:07.691251 [Error] [2507948751] app/dns: failed to retrieve response for tnc0-normal-alisg.tiktokv.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:07.818156 [Error] [3345944633] app/dns: failed to retrieve response for mssdk22-normal-alisg.tiktokv.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:08.506535 [Error] [1275638944] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:09.131158 [Error] [747127530] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:09.139999 [Error] [3636890632] app/dns: failed to retrieve response for 2.android.pool.ntp.org. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:09.308755 [Warning] core: Xray 26.12.22 started
+2026/12/29 14:38:10.226913 [Error] [4231589389] app/dns: failed to retrieve response for api.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:11.196431 [Error] [932928094] app/dns: failed to retrieve response for apresolve.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:11.481016 [Error] [2631036572] app/dns: failed to retrieve response for login5.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:13.287371 [Error] [3851833831] app/dns: failed to retrieve response for crashlyticsreports-pa.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:13.457097 [Error] [3169835363] app/dns: failed to retrieve response for cafe.github.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:13.457162 [Error] [4041463621] app/dns: failed to retrieve response for api.github.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:15.031941 [Error] [3547816530] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:16.399953 [Error] [272961919] app/dns: failed to retrieve response for log16-normal-alisg.tiktokv.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:16.917616 [Error] [2011210690] app/dns: failed to retrieve response for cloudflare-dns.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:16.917706 [Error] [929507141] app/dns: failed to retrieve response for android.chat.openai.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:17.163172 [Error] [957641694] app/dns: failed to retrieve response for oec16-normal-alisg.tiktokv.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:17.163243 [Error] [2430604668] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:17.697602 [Error] [2507948751] app/dns: failed to retrieve response for tnc0-normal-alisg.tiktokv.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:17.823513 [Error] [3345944633] app/dns: failed to retrieve response for mssdk22-normal-alisg.tiktokv.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:18.513255 [Error] [1275638944] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:19.140486 [Error] [747127530] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:19.146824 [Error] [3636890632] app/dns: failed to retrieve response for 2.android.pool.ntp.org. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:20.232625 [Error] [4231589389] app/dns: failed to retrieve response for api.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:20.557994 [Error] [3127939464] app/dns: failed to retrieve response for census-app.scorecardresearch.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:21.205511 [Error] [932928094] app/dns: failed to retrieve response for apresolve.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:21.487300 [Error] [2631036572] app/dns: failed to retrieve response for login5.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:23.292504 [Error] [3851833831] app/dns: failed to retrieve response for crashlyticsreports-pa.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:23.463828 [Error] [4041463621] app/dns: failed to retrieve response for api.github.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:23.466013 [Error] [3169835363] app/dns: failed to retrieve response for cafe.github.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:25.045421 [Error] [3945688865] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:25.604736 [Error] [202284685] app/dns: failed to retrieve response for alt6-mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:26.923895 [Error] [929507141] app/dns: failed to retrieve response for android.chat.openai.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:26.924295 [Error] [2011210690] app/dns: failed to retrieve response for cloudflare-dns.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:27.163404 [Error] [4094048471] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:28.512114 [Error] [3211716233] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:29.135444 [Error] [2919558787] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:29.152254 [Error] [557316072] app/dns: failed to retrieve response for 2.android.pool.ntp.org. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:30.232839 [Error] [464865555] app/dns: failed to retrieve response for api.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:33.458866 [Error] [916467816] app/dns: failed to retrieve response for api.github.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:34.722231 [Error] [1829724274] app/dns: failed to retrieve response for g.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:34.989926 [Error] [1622675144] app/dns: failed to retrieve response for firestore.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:35.338093 [Error] [3183723533] app/dns: failed to retrieve response for login5.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:36.919462 [Error] [3366598688] app/dns: failed to retrieve response for cloudflare-dns.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:36.923188 [Error] [3592223565] app/dns: failed to retrieve response for android.chat.openai.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:37.156833 [Error] [3905418477] app/dns: failed to retrieve response for 2.android.pool.ntp.org. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:37.182887 [Error] [255226530] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:38.072607 [Error] [356842984] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:38.519061 [Error] [1960411746] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:39.143270 [Error] [1045550519] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:44.734275 [Error] [2859290214] app/dns: failed to retrieve response for g.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:45.004819 [Error] [2845117312] app/dns: failed to retrieve response for firestore.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:47.194134 [Error] [3508589299] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:47.342875 [Error] [2479443057] app/dns: failed to retrieve response for 2.android.pool.ntp.org. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:47.651996 [Error] [4243254272] app/dns: failed to retrieve response for googleads.g.doubleclick.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:48.528502 [Error] [3736419574] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:49.154532 [Error] [884574447] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:49.643381 [Error] [2296838536] app/dns: failed to retrieve response for login5.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:52.743974 [Error] [1507341689] app/dns: failed to retrieve response for g.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:56.587619 [Error] [3620415086] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:57.246979 [Error] [2135930888] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:57.657652 [Error] [1079238215] app/dns: failed to retrieve response for googleads.g.doubleclick.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:58.540195 [Error] [3830791291] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:38:59.158858 [Error] [480467942] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:02.174958 [Error] [823494243] app/dns: failed to retrieve response for g.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:02.650863 [Error] [823494243] app/dns: failed to retrieve response for 2.android.pool.ntp.org. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:02.744728 [Error] [3189754703] app/dns: failed to retrieve response for alt6-mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:04.730196 [Error] [2881784905] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:06.596819 [Error] [3620415086] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:07.218346 [Error] [2135930888] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:07.665680 [Error] [1079238215] app/dns: failed to retrieve response for googleads.g.doubleclick.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:08.154697 [Error] [2195175136] app/dns: failed to retrieve response for login5.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:08.550975 [Error] [3830791291] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:09.163215 [Error] [3892868702] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:10.194667 [Error] [1080457349] app/dns: failed to retrieve response for connectivitycheck.gstatic.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:12.752650 [Error] [3189754703] app/dns: failed to retrieve response for alt6-mtalk.google.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:13.183347 [Error] [1142093914] app/dns: failed to retrieve response for play.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:14.738629 [Error] [2881784905] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:16.593917 [Error] [2397980209] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:16.847436 [Error] [4089855882] app/dns: failed to retrieve response for g.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:17.228680 [Error] [2576994790] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:18.165798 [Error] [2195175136] app/dns: failed to retrieve response for login5.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:18.544733 [Error] [1367133554] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:19.165099 [Error] [300661573] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:20.199311 [Error] [1080457349] app/dns: failed to retrieve response for connectivitycheck.gstatic.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:23.194112 [Error] [1142093914] app/dns: failed to retrieve response for play.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:24.739294 [Error] [4114268908] app/dns: failed to retrieve response for g-fallback.whatsapp.net. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:26.605095 [Error] [2397980209] app/dns: failed to retrieve response for spclient.wg.spotify.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:27.170582 [Error] [453369335] app/dns: failed to retrieve response for digitalassetlinks.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:27.232882 [Error] [2576994790] app/dns: failed to retrieve response for free-server.techsonic.dev. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:28.548604 [Error] [240880690] app/dns: failed to retrieve response for play-fe.googleapis.com. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+2026/12/29 14:39:29.907122 [Error] [2051582756] app/dns: failed to retrieve response for evoker.qzz.io. > Post "https://1.1.1.1/dns-query": context deadline exceeded
+
+[9] SPEEDTEST STATE
+{"status":"error","error":"Tunnel unreachable during latency probe"}

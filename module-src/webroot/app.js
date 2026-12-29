@@ -166,7 +166,7 @@
       ? ['https://1.1.1.1/dns-query', '8.8.8.8']
       : [
           { address: '1.1.1.1', port: 53, domains: ['full:' + host] },
-          { address: '8.8.8.8', port: 53, domains: ['full:' + host] },
+          { address: '8.8.8.8', port: 53, domains: ['full:' + host], skipFallback: true, finalQuery: true },
           'https://1.1.1.1/dns-query',
           '8.8.8.8'
         ];
@@ -276,12 +276,29 @@
           ? ['https://1.1.1.1/dns-query', '8.8.8.8']
           : [
               { address: '1.1.1.1', port: 53, domains: ['full:' + serverHost] },
-              { address: '8.8.8.8', port: 53, domains: ['full:' + serverHost] },
+              { address: '8.8.8.8', port: 53, domains: ['full:' + serverHost], skipFallback: true, finalQuery: true },
               'https://1.1.1.1/dns-query',
               '8.8.8.8'
             ]
       };
       changed = true;
+    } else if (!isIpLiteral && cfg.dns && Array.isArray(cfg.dns.servers)) {
+      const targetDomain = 'full:' + serverHost;
+      let lastBootstrapIdx = -1;
+      for (let i = 0; i < cfg.dns.servers.length; i++) {
+        const s = cfg.dns.servers[i];
+        if (s && typeof s === 'object' && Array.isArray(s.domains) && s.domains.indexOf(targetDomain) !== -1) {
+          lastBootstrapIdx = i;
+        }
+      }
+      if (lastBootstrapIdx !== -1) {
+        const last = cfg.dns.servers[lastBootstrapIdx];
+        if (last.skipFallback !== true || last.finalQuery !== true) {
+          last.skipFallback = true;
+          last.finalQuery = true;
+          changed = true;
+        }
+      }
     }
 
     if (cfg.routing) {

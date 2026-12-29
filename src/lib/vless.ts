@@ -167,7 +167,7 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
     ? ['https://1.1.1.1/dns-query', '8.8.8.8']
     : [
         { address: '1.1.1.1', port: 53, domains: [`full:${host}`] },
-        { address: '8.8.8.8', port: 53, domains: [`full:${host}`] },
+        { address: '8.8.8.8', port: 53, domains: [`full:${host}`], skipFallback: true, finalQuery: true },
         'https://1.1.1.1/dns-query',
         '8.8.8.8',
       ];
@@ -308,12 +308,29 @@ export function migrateVlessConfig(config: Record<string, unknown>): boolean {
         ? ['https://1.1.1.1/dns-query', '8.8.8.8']
         : [
             { address: '1.1.1.1', port: 53, domains: [`full:${serverHost}`] },
-            { address: '8.8.8.8', port: 53, domains: [`full:${serverHost}`] },
+            { address: '8.8.8.8', port: 53, domains: [`full:${serverHost}`], skipFallback: true, finalQuery: true },
             'https://1.1.1.1/dns-query',
             '8.8.8.8',
           ],
     };
     changed = true;
+  } else if (!isIpLiteral && dns && Array.isArray(dns.servers)) {
+    const targetDomain = `full:${serverHost}`;
+    let lastBootstrapIdx = -1;
+    for (let i = 0; i < dns.servers.length; i++) {
+      const s = dns.servers[i] as Record<string, unknown> | null;
+      if (s && typeof s === 'object' && Array.isArray(s.domains) && s.domains.includes(targetDomain)) {
+        lastBootstrapIdx = i;
+      }
+    }
+    if (lastBootstrapIdx !== -1) {
+      const last = dns.servers[lastBootstrapIdx] as Record<string, unknown>;
+      if (last.skipFallback !== true || last.finalQuery !== true) {
+        last.skipFallback = true;
+        last.finalQuery = true;
+        changed = true;
+      }
+    }
   }
 
   const routing = config.routing as Record<string, unknown> | undefined;
