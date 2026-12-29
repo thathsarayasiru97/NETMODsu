@@ -80,9 +80,55 @@ json_get() {
 is_pid_running() {
   PID_FILE="$1"
   [ -f "$PID_FILE" ] || return 1
-  PID=$(cat "$PID_FILE" 2>/dev/null)
+  PID=$(cat "$PID_FILE" 2>/dev/null | tr -d '[:space:]')
   [ -n "$PID" ] || return 1
   kill -0 "$PID" 2>/dev/null
+}
+
+is_proc_running() {
+  PID_FILE="$1"
+  MATCH="$2"
+  [ -f "$PID_FILE" ] || return 1
+  PID=$(cat "$PID_FILE" 2>/dev/null | tr -d '[:space:]')
+  [ -n "$PID" ] || return 1
+  kill -0 "$PID" 2>/dev/null || return 1
+  if [ -n "$MATCH" ] && [ -r "/proc/$PID/cmdline" ]; then
+    CMD=$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null)
+    case "$CMD" in
+      *"$MATCH"*) return 0 ;;
+      *) return 1 ;;
+    esac
+  fi
+  return 0
+}
+
+kill_proc_match() {
+  MATCH="$1"
+  [ -n "$MATCH" ] || return 0
+  MYPID=$$
+  for PDIR in /proc/[0-9]*; do
+    PID="${PDIR#/proc/}"
+    [ "$PID" = "$MYPID" ] || [ "$PID" = "$PPID" ] && continue
+    [ -r "$PDIR/cmdline" ] || continue
+    CMD=$(tr '\0' ' ' < "$PDIR/cmdline" 2>/dev/null)
+    case "$CMD" in
+      *"$MATCH"*)
+        kill "$PID" 2>/dev/null
+        ;;
+    esac
+  done
+  sleep 1
+  for PDIR in /proc/[0-9]*; do
+    PID="${PDIR#/proc/}"
+    [ "$PID" = "$MYPID" ] || [ "$PID" = "$PPID" ] && continue
+    [ -r "$PDIR/cmdline" ] || continue
+    CMD=$(tr '\0' ' ' < "$PDIR/cmdline" 2>/dev/null)
+    case "$CMD" in
+      *"$MATCH"*)
+        kill -9 "$PID" 2>/dev/null
+        ;;
+    esac
+  done
 }
 
 decode_b64() {

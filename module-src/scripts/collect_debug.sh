@@ -48,9 +48,13 @@ fi
 
   echo "[3] PROCESSES & SOCKETS"
   ps -A 2>/dev/null | grep -E 'PID|xray|net_watcher|netmodsu|speedtest' || ps 2>/dev/null | grep -E 'xray|net_watcher|netmodsu'
-  echo "--- pid files ---"
+  echo "--- pid files & cmdlines ---"
   for pf in "$XRAY_PID" "$WATCHER_PID" "$SPEEDTEST_PID"; do
-    [ -f "$pf" ] && echo "$pf=$(cat "$pf" 2>/dev/null)"
+    if [ -f "$pf" ]; then
+      PF_VAL=$(cat "$pf" 2>/dev/null | tr -d '[:space:]')
+      PF_CMD=$([ -r "/proc/$PF_VAL/cmdline" ] && tr '\0' ' ' < "/proc/$PF_VAL/cmdline" 2>/dev/null || echo "(dead)")
+      echo "$pf=$PF_VAL cmd=$PF_CMD"
+    fi
   done
   echo "--- listening ports (10808 / 12345) ---"
   (ss -tulpn 2>/dev/null || netstat -tulpn 2>/dev/null) | grep -E '10808|12345|xray' || echo "(no ss/netstat match)"

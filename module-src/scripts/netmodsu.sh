@@ -1,12 +1,12 @@
 #!/system/bin/sh
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/common.sh"
-. "$SCRIPT_DIR/tproxy.sh"
 
 start_xray() {
-  if is_pid_running "$XRAY_PID"; then
+  if is_proc_running "$XRAY_PID" "xray"; then
     return 0
   fi
+  rm -f "$XRAY_PID"
   if [ ! -x "$XRAY_BIN" ]; then
     log_msg "ERROR: Xray binary missing at $XRAY_BIN"
     return 1
@@ -18,10 +18,15 @@ start_xray() {
   if grep -Eq '"mark"[[:space:]]*:[[:space:]]*255|https\+local://' "$CONFIG_FILE" 2>/dev/null; then
     log_msg "WARN: config.json uses legacy mark 255 or https+local DNS; open WebUI to auto-upgrade"
   fi
+  # Keep xray.log bounded and mark fresh starts clearly
+  if [ -f "$XRAY_LOG" ] && [ "$(wc -l < "$XRAY_LOG" 2>/dev/null || echo 0)" -gt 300 ]; then
+    tail -n 100 "$XRAY_LOG" > "$XRAY_LOG.tmp" && mv "$XRAY_LOG.tmp" "$XRAY_LOG"
+  fi
+  printf '=== NETMODsu starting Xray (%s) ===\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo boot)" >> "$XRAY_LOG"
   nohup "$XRAY_BIN" run -format json -c "$CONFIG_FILE" >/dev/null 2>>"$XRAY_LOG" &
   echo $! > "$XRAY_PID"
   sleep 1
-  if is_pid_running "$XRAY_PID"; then
+  if is_proc_running "$XRAY_PID" "xray"; then
     log_msg "Xray started (PID $(cat "$XRAY_PID"))"
     return 0
   else
@@ -32,54 +37,61 @@ start_xray() {
 }
 
 stop_xray() {
-  if is_pid_running "$XRAY_PID"; then
+  if is_proc_running "$XRAY_PID" "xray"; then
     PID=$(cat "$XRAY_PID")
     kill "$PID" 2>/dev/null
     sleep 1
     kill -9 "$PID" 2>/dev/null
-    rm -f "$XRAY_PID"
     log_msg "Xray stopped"
   fi
+  kill_proc_match "/modules/netmodsu/bin/xray"
+  rm -f "$XRAY_PID"
 }
 
 start_watcher() {
-  if is_pid_running "$WATCHER_PID"; then
+  if is_proc_running "$WATCHER_PID" "net_watcher.sh"; then
     return 0
   fi
+  rm -f "$WATCHER_PID"
   nohup sh "$SCRIPT_DIR/net_watcher.sh" >/dev/null 2>&1 &
   sleep 1
 }
 
 stop_watcher() {
-  if is_pid_running "$WATCHER_PID"; then
-    WPID=$(cat "$WATCHER_PID")
-    pkill -P "$WPID" 2>/dev/null
-    kill "$WPID" 2>/dev/null
+  if [ -f "$WATCHER_PID" ]; then
+    WPID=$(cat "$WATCHER_PID" 2>/dev/null | tr -d '[:space:]')
+    if [ -n "$WPID" ] && is_proc_running "$WATCHER_PID" "net_watcher.sh"; then
+      pkill -P "$WPID" 2>/dev/null
+      kill "$WPID" 2>/dev/null
+    fi
     rm -f "$WATCHER_PID"
   fi
+  kill_proc_match "netmodsu/scripts/net_watcher.sh"
 }
 
 case "$1" in
   start)
+    stop_watcher
     start_xray
     start_watcher
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
   stop)
-    clear_tproxy
     stop_watcher
+    sh "$SCRIPT_DIR/tproxy.sh" clear >/dev/null 2>&1
     stop_xray
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
   restart)
-    clear_tproxy
+    stop_watcher
+    sh "$SCRIPT_DIR/tproxy.sh" clear >/dev/null 2>&1
     stop_xray
     start_xray
     start_watcher
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
   sync)
-    if ! is_pid_running "$XRAY_PID" && is_config_ready; then
+    if ! is_proc_running "$XRAY_PID" "xray" && is_config_ready; then
       start_xray
     fi
     start_watcher

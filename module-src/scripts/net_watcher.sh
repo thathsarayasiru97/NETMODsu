@@ -1,7 +1,6 @@
 #!/system/bin/sh
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/common.sh"
-. "$SCRIPT_DIR/tproxy.sh"
 
 LAST_DECISION=""
 
@@ -26,7 +25,7 @@ sync_state() {
   IFACE=$(printf '%s' "$NET_INFO" | awk '{print $2}')
 
   XRAY_UP="false"
-  is_pid_running "$XRAY_PID" && XRAY_UP="true"
+  is_proc_running "$XRAY_PID" "xray" && XRAY_UP="true"
 
   CFG_OK="false"
   is_config_ready && CFG_OK="true"
@@ -43,7 +42,7 @@ sync_state() {
   CUR_KEY="${SHOULD_PROXY}_${NET_TYPE}_${MODE}_${ENABLED}"
   if [ "$SHOULD_PROXY" = "true" ]; then
     if [ ! -f "$DATA_DIR/tproxy.active" ] || [ "$CUR_KEY" != "$LAST_DECISION" ]; then
-      if apply_tproxy; then
+      if sh "$SCRIPT_DIR/tproxy.sh" apply; then
         ACTIVE="true"
       else
         ACTIVE="false"
@@ -53,7 +52,7 @@ sync_state() {
     fi
   else
     if [ -f "$DATA_DIR/tproxy.active" ] || [ "$CUR_KEY" != "$LAST_DECISION" ]; then
-      clear_tproxy
+      sh "$SCRIPT_DIR/tproxy.sh" clear >/dev/null 2>&1
       [ "$CUR_KEY" != "$LAST_DECISION" ] && log_msg "Bypassing proxy (enabled=$ENABLED mode=$MODE net=$NET_TYPE iface=$IFACE)"
     fi
     ACTIVE="false"

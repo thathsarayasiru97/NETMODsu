@@ -10,6 +10,26 @@ PROXY_MASK="0x04000000"
 XRAY_MARK="0x02000000"
 XRAY_MASK="0x02000000"
 TABLE_ID=100
+LOCK_DIR="$DATA_DIR/.tproxy.lock"
+
+acquire_tproxy_lock() {
+  TRIES=0
+  while ! mkdir "$LOCK_DIR" 2>/dev/null; do
+    TRIES=$((TRIES + 1))
+    # Recover stale lock older than ~10s
+    if [ "$TRIES" -gt 20 ]; then
+      rm -rf "$LOCK_DIR" 2>/dev/null
+      mkdir "$LOCK_DIR" 2>/dev/null && break
+      return 1
+    fi
+    sleep 1
+  done
+  return 0
+}
+
+release_tproxy_lock() {
+  rmdir "$LOCK_DIR" 2>/dev/null || rm -rf "$LOCK_DIR" 2>/dev/null
+}
 
 clear_tproxy() {
   # Remove IPv4 mangle hooks
@@ -32,11 +52,13 @@ clear_tproxy() {
   $IP6T -t mangle -F VLESS_PRE6 2>/dev/null
   $IP6T -t mangle -X VLESS_PRE6 2>/dev/null
 
-  # Clean policy routing (including legacy v1.0.3 fwmark 1 rule)
+  # Clean policy routing (including legacy v1.0.3 fwmark 0x1 rules)
   while ip rule del fwmark "$PROXY_MARK/$PROXY_MASK" table $TABLE_ID 2>/dev/null; do :; done
+  while ip rule del fwmark 0x1 table $TABLE_ID 2>/dev/null; do :; done
   while ip rule del fwmark 1 table $TABLE_ID 2>/dev/null; do :; done
   ip route flush table $TABLE_ID 2>/dev/null
   while ip -6 rule del fwmark "$PROXY_MARK/$PROXY_MASK" table $TABLE_ID 2>/dev/null; do :; done
+  while ip -6 rule del fwmark 0x1 table $TABLE_ID 2>/dev/null; do :; done
   while ip -6 rule del fwmark 1 table $TABLE_ID 2>/dev/null; do :; done
   ip -6 route flush table $TABLE_ID 2>/dev/null
 
@@ -44,7 +66,7 @@ clear_tproxy() {
 }
 
 apply_tproxy() {
-  if ! is_pid_running "$XRAY_PID"; then
+  if ! is_proc_running "$XRAY_PID" "xray"; then
     log_msg "Cannot apply TPROXY: Xray is not running"
     return 1
   fi
@@ -163,10 +185,25 @@ apply_tproxy() {
 
 case "$1" in
   apply)
-    apply_tproxy
+    if acquire_tproxy_lock; then
+      trap 'release_tproxy_lock' EXIT
+      apply_tproxy
+      RC=$?
+      release_tproxy_lock
+      trap - EXIT
+      exit $RC
+    fi
+    exit 1
     ;;
   clear)
-    clear_tproxy
-    log_msg "TPROXY cleared"
+    if acquire_tproxy_lock; then
+      trap 'release_tproxy_lock' EXIT
+      clear_tproxy
+      release_tproxy_lock
+      trap - EXIT
+      log_msg "TPROXY cleared"
+      exit 0
+    fi
+    exit 1
     ;;
 esac

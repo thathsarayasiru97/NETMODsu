@@ -57,4 +57,22 @@ set_perm_recursive "$MODPATH/scripts" 0 0 0755 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm "$MODPATH/uninstall.sh" 0 0 0755
 
+ui_print "- Cleaning up any running previous version..."
+for PDIR in /proc/[0-9]*; do
+  PID="${PDIR#/proc/}"
+  [ -r "$PDIR/cmdline" ] || continue
+  CMD=$(tr '\0' ' ' < "$PDIR/cmdline" 2>/dev/null)
+  case "$CMD" in
+    *"netmodsu/scripts/net_watcher.sh"*|*"/modules/netmodsu/bin/xray"*)
+      kill "$PID" 2>/dev/null
+      ;;
+  esac
+done
+rm -f "$DATA_DIR/xray.pid" "$DATA_DIR/watcher.pid" "$DATA_DIR/speedtest.pid" "$DATA_DIR/tproxy.active"
+rm -rf "$DATA_DIR/.tproxy.lock"
+while ip rule del fwmark 1 table 100 2>/dev/null; do :; done
+while ip rule del fwmark 0x1 table 100 2>/dev/null; do :; done
+while iptables -w 5 -t mangle -D OUTPUT -j VLESS_OUT 2>/dev/null; do :; done
+while iptables -w 5 -t mangle -D PREROUTING -j VLESS_PRE 2>/dev/null; do :; done
+
 ui_print "- Done! Open KernelSU Manager -> WebUI to manage NETMODsu."
