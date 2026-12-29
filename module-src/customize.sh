@@ -1,6 +1,9 @@
 #!/system/bin/sh
 SKIPUNZIP=0
 
+export MODULE_HOT_INSTALL_REQUEST=true
+export MODULE_HOT_RUN_SCRIPT=hotinstall.sh
+
 DATA_DIR="/data/adb/netmodsu"
 MOD_VER=$(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | cut -d= -f2)
 
