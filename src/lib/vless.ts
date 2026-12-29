@@ -1,0 +1,224 @@
+export interface ParsedVlessProfile {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  uuid: string;
+  network: string;
+  security: string;
+  sni: string;
+  flow: string;
+  uri: string;
+  config: Record<string, unknown>;
+}
+
+export interface ModuleSettings {
+  mode: 'mobile_only' | 'always';
+  auto_boot: boolean;
+  ipv6_mode: 'block' | 'proxy' | 'direct';
+  dns_mode: 'proxy' | 'direct';
+  ping_url: string;
+  hotspot_proxy: boolean;
+  theme: 'auto' | 'light' | 'dark';
+}
+
+export const DEFAULT_SETTINGS: ModuleSettings = {
+  mode: 'mobile_only',
+  auto_boot: true,
+  ipv6_mode: 'block',
+  dns_mode: 'proxy',
+  ping_url: 'https://cp.cloudflare.com/generate_204',
+  hotspot_proxy: false,
+  theme: 'auto',
+};
+
+export function parseVlessUri(uri: string): ParsedVlessProfile {
+  const raw = (uri || '').trim();
+  if (!raw.startsWith('vless://')) {
+    throw new Error('VLESS link must start with vless://');
+  }
+
+  const hashIdx = raw.indexOf('#');
+  const name = hashIdx !== -1 ? decodeURIComponent(raw.slice(hashIdx + 1)).trim() : '';
+  const main = hashIdx !== -1 ? raw.slice(8, hashIdx) : raw.slice(8);
+  const qIdx = main.indexOf('?');
+  const authHost = qIdx !== -1 ? main.slice(0, qIdx) : main;
+  const queryStr = qIdx !== -1 ? main.slice(qIdx + 1) : '';
+
+  const atIdx = authHost.indexOf('@');
+  if (atIdx === -1) {
+    throw new Error('Missing UUID@host in VLESS link');
+  }
+
+  const uuid = decodeURIComponent(authHost.slice(0, atIdx)).trim();
+  if (!uuid) {
+    throw new Error('Missing UUID in VLESS link');
+  }
+
+  const hostPort = authHost.slice(atIdx + 1).trim();
+  let host = '';
+  let port = 443;
+
+  if (hostPort.startsWith('[')) {
+    const endBracket = hostPort.indexOf(']');
+    if (endBracket === -1) throw new Error('Invalid IPv6 host in VLESS link');
+    host = hostPort.slice(1, endBracket);
+    const after = hostPort.slice(endBracket + 1);
+    if (after.startsWith(':')) port = parseInt(after.slice(1), 10) || 443;
+  } else {
+    const colonIdx = hostPort.lastIndexOf(':');
+    if (colonIdx !== -1) {
+      host = hostPort.slice(0, colonIdx);
+      port = parseInt(hostPort.slice(colonIdx + 1), 10) || 443;
+    } else {
+      host = hostPort;
+    }
+  }
+
+  if (!host) {
+    throw new Error('Missing server host in VLESS link');
+  }
+
+  const params = new URLSearchParams(queryStr);
+  const network = (params.get('type') || params.get('net') || 'tcp').toLowerCase();
+  const security = (params.get('security') || 'none').toLowerCase();
+  const encryption = params.get('encryption') || 'none';
+  const flow = params.get('flow') || '';
+  const sni = params.get('sni') || params.get('serverName') || '';
+  const fp = params.get('fp') || 'chrome';
+  const alpnRaw = params.get('alpn') || '';
+  const hostHdr = params.get('host') || '';
+  const path = params.get('path') || '/';
+  const serviceName = params.get('serviceName') || '';
+  const mode = params.get('mode') || 'gun';
+  const pbk = params.get('pbk') || '';
+  const sid = params.get('sid') || '';
+  const spx = params.get('spx') || '/';
+  const allowInsecure = params.get('allowInsecure') === '1' || params.get('allowInsecure') === 'true';
+
+  const userObj: Record<string, unknown> = { id: uuid, encryption };
+  if (flow) userObj.flow = flow;
+
+  const streamSettings: Record<string, unknown> = {
+    network: network === 'http' ? 'xhttp' : network,
+    security,
+    sockopt: { mark: 255 },
+  };
+
+  if (security === 'tls') {
+    const tlsSettings: Record<string, unknown> = {
+      serverName: sni || hostHdr || host,
+      allowInsecure,
+      fingerprint: fp,
+    };
+    if (alpnRaw) {
+      tlsSettings.alpn = alpnRaw.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+    streamSettings.tlsSettings = tlsSettings;
+  } else if (security === 'reality') {
+    streamSettings.realitySettings = {
+      serverName: sni || host,
+      fingerprint: fp,
+      publicKey: pbk,
+      shortId: sid,
+      spiderX: spx,
+    };
+  }
+
+  if (network === 'ws') {
+    streamSettings.wsSettings = {
+      path,
+      headers: hostHdr ? { Host: hostHdr } : {},
+    };
+  } else if (network === 'grpc') {
+    streamSettings.grpcSettings = {
+      serviceName,
+      multiMode: mode === 'multi',
+    };
+  } else if (network === 'httpupgrade') {
+    streamSettings.httpupgradeSettings = {
+      path,
+      host: hostHdr || sni || host,
+    };
+  } else if (network === 'xhttp' || network === 'splithttp' || network === 'http') {
+    streamSettings.xhttpSettings = {
+      path,
+      host: hostHdr || sni || host,
+    };
+  }
+
+  const config = {
+    log: {
+      access: 'none',
+      error: '/data/adb/netmodsu/xray.log',
+      loglevel: 'warning',
+    },
+    dns: {
+      servers: ['https+local://1.1.1.1/dns-query', '1.1.1.1', '8.8.8.8'],
+    },
+    inbounds: [
+      {
+        tag: 'socks-in',
+        port: 10808,
+        listen: '127.0.0.1',
+        protocol: 'socks',
+        settings: { auth: 'noauth', udp: true },
+      },
+      {
+        tag: 'tproxy-in',
+        port: 12345,
+        listen: '0.0.0.0',
+        protocol: 'dokodemo-door',
+        settings: { network: 'tcp,udp', followRedirect: true },
+        sniffing: { enabled: true, destOverride: ['http', 'tls', 'quic'] },
+        streamSettings: { sockopt: { tproxy: 'tproxy' } },
+      },
+    ],
+    outbounds: [
+      {
+        tag: 'proxy',
+        protocol: 'vless',
+        settings: {
+          vnext: [{ address: host, port, users: [userObj] }],
+        },
+        streamSettings,
+      },
+      {
+        tag: 'direct',
+        protocol: 'freedom',
+        streamSettings: { sockopt: { mark: 255 } },
+      },
+      {
+        tag: 'dns-out',
+        protocol: 'dns',
+        streamSettings: { sockopt: { mark: 255 } },
+      },
+      {
+        tag: 'block',
+        protocol: 'blackhole',
+      },
+    ],
+    routing: {
+      domainStrategy: 'IPIfNonMatch',
+      rules: [
+        { type: 'field', inboundTag: ['tproxy-in'], port: 53, outboundTag: 'dns-out' },
+        { type: 'field', ip: ['geoip:private'], outboundTag: 'direct' },
+        { type: 'field', outboundTag: 'proxy', network: 'tcp,udp' },
+      ],
+    },
+  };
+
+  return {
+    id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name: name || `${host}:${port}`,
+    host,
+    port,
+    uuid,
+    network,
+    security,
+    sni: sni || hostHdr || host,
+    flow,
+    uri: raw,
+    config,
+  };
+}

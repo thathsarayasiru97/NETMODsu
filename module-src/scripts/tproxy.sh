@@ -1,0 +1,162 @@
+#!/system/bin/sh
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$SCRIPT_DIR/common.sh"
+
+IPT="iptables -w 5"
+IP6T="ip6tables -w 5"
+TPROXY_PORT=12345
+PROXY_MARK=1
+XRAY_MARK=255
+TABLE_ID=100
+
+clear_tproxy() {
+  # Remove IPv4 mangle hooks
+  while $IPT -t mangle -D OUTPUT -j VLESS_OUT 2>/dev/null; do :; done
+  while $IPT -t mangle -D PREROUTING -j VLESS_PRE 2>/dev/null; do :; done
+  $IPT -t mangle -F VLESS_OUT 2>/dev/null
+  $IPT -t mangle -X VLESS_OUT 2>/dev/null
+  $IPT -t mangle -F VLESS_PRE 2>/dev/null
+  $IPT -t mangle -X VLESS_PRE 2>/dev/null
+
+  # Remove IPv6 rules if present
+  while $IP6T -t filter -D OUTPUT -j VLESS_V6_BLOCK 2>/dev/null; do :; done
+  $IP6T -t filter -F VLESS_V6_BLOCK 2>/dev/null
+  $IP6T -t filter -X VLESS_V6_BLOCK 2>/dev/null
+
+  while $IP6T -t mangle -D OUTPUT -j VLESS_OUT6 2>/dev/null; do :; done
+  while $IP6T -t mangle -D PREROUTING -j VLESS_PRE6 2>/dev/null; do :; done
+  $IP6T -t mangle -F VLESS_OUT6 2>/dev/null
+  $IP6T -t mangle -X VLESS_OUT6 2>/dev/null
+  $IP6T -t mangle -F VLESS_PRE6 2>/dev/null
+  $IP6T -t mangle -X VLESS_PRE6 2>/dev/null
+
+  # Clean policy routing
+  while ip rule del fwmark $PROXY_MARK table $TABLE_ID 2>/dev/null; do :; done
+  ip route flush table $TABLE_ID 2>/dev/null
+  while ip -6 rule del fwmark $PROXY_MARK table $TABLE_ID 2>/dev/null; do :; done
+  ip -6 route flush table $TABLE_ID 2>/dev/null
+
+  rm -f "$DATA_DIR/tproxy.active"
+}
+
+apply_tproxy() {
+  if ! is_pid_running "$XRAY_PID"; then
+    log_msg "Cannot apply TPROXY: Xray is not running"
+    return 1
+  fi
+  if ! is_config_ready; then
+    log_msg "Cannot apply TPROXY: Xray config is not configured"
+    return 1
+  fi
+
+  clear_tproxy
+
+  DNS_MODE=$(json_get "$SETTINGS_FILE" "dns_mode" "proxy")
+  IPV6_MODE=$(json_get "$SETTINGS_FILE" "ipv6_mode" "block")
+  HOTSPOT=$(json_get "$SETTINGS_FILE" "hotspot_proxy" "false")
+
+  # Policy routing for marked packets -> loopback for TPROXY
+  ip rule add fwmark $PROXY_MARK table $TABLE_ID pref 1000
+  ip route add local default dev lo table $TABLE_ID
+
+  # Build OUTPUT chain
+  $IPT -t mangle -N VLESS_OUT
+  $IPT -t mangle -A VLESS_OUT -m mark --mark $XRAY_MARK -j RETURN
+
+  # Per-app bypass UIDs
+  if [ -s "$BYPASS_FILE" ]; then
+    while IFS= read -r UID_LINE || [ -n "$UID_LINE" ]; do
+      UID_CLEAN=$(printf '%s' "$UID_LINE" | tr -cd '0-9')
+      if [ -n "$UID_CLEAN" ]; then
+        $IPT -t mangle -A VLESS_OUT -m owner --uid-owner "$UID_CLEAN" -j RETURN
+      fi
+    done < "$BYPASS_FILE"
+  fi
+
+  # Capture DNS before private IP exclusions when dns_mode is proxy
+  if [ "$DNS_MODE" = "proxy" ]; then
+    $IPT -t mangle -A VLESS_OUT -p udp --dport 53 -j MARK --set-mark $PROXY_MARK
+    $IPT -t mangle -A VLESS_OUT -p udp --dport 53 -j RETURN
+    $IPT -t mangle -A VLESS_OUT -p tcp --dport 53 -j MARK --set-mark $PROXY_MARK
+    $IPT -t mangle -A VLESS_OUT -p tcp --dport 53 -j RETURN
+  fi
+
+  # Bypass local / private / multicast CIDRs
+  for CIDR in 0.0.0.0/8 10.0.0.0/8 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 240.0.0.0/4; do
+    $IPT -t mangle -A VLESS_OUT -d "$CIDR" -j RETURN
+  done
+
+  $IPT -t mangle -A VLESS_OUT -p tcp -j MARK --set-mark $PROXY_MARK
+  $IPT -t mangle -A VLESS_OUT -p udp -j MARK --set-mark $PROXY_MARK
+
+  # Build PREROUTING chain
+  $IPT -t mangle -N VLESS_PRE
+  $IPT -t mangle -A VLESS_PRE -m mark --mark $XRAY_MARK -j RETURN
+
+  if [ "$HOTSPOT" = "true" ]; then
+    for AP_IF in ap+ swlan+ rndis+; do
+      $IPT -t mangle -A VLESS_PRE -i "$AP_IF" -p udp --dport 53 -j TPROXY --on-port $TPROXY_PORT --tproxy-mark $PROXY_MARK
+      $IPT -t mangle -A VLESS_PRE -i "$AP_IF" -p tcp --dport 53 -j TPROXY --on-port $TPROXY_PORT --tproxy-mark $PROXY_MARK
+    done
+  fi
+
+  # Only intercept packets looped back by OUTPUT fwmark
+  if ! $IPT -t mangle -A VLESS_PRE -p tcp -m mark --mark $PROXY_MARK -j TPROXY --on-port $TPROXY_PORT --tproxy-mark $PROXY_MARK 2>/dev/null; then
+    log_msg "ERROR: Kernel lacks iptables TPROXY support (CONFIG_NETFILTER_XT_TARGET_TPROXY)"
+    clear_tproxy
+    return 1
+  fi
+  $IPT -t mangle -A VLESS_PRE -p udp -m mark --mark $PROXY_MARK -j TPROXY --on-port $TPROXY_PORT --tproxy-mark $PROXY_MARK
+
+  $IPT -t mangle -A OUTPUT -j VLESS_OUT
+  $IPT -t mangle -A PREROUTING -j VLESS_PRE
+
+  # IPv6 handling
+  if [ "$IPV6_MODE" = "block" ]; then
+    $IP6T -t filter -N VLESS_V6_BLOCK 2>/dev/null
+    $IP6T -t filter -A VLESS_V6_BLOCK -m mark --mark $XRAY_MARK -j RETURN 2>/dev/null
+    $IP6T -t filter -A VLESS_V6_BLOCK -d ::1/128 -j RETURN 2>/dev/null
+    $IP6T -t filter -A VLESS_V6_BLOCK -d fe80::/10 -j RETURN 2>/dev/null
+    $IP6T -t filter -A VLESS_V6_BLOCK -j REJECT 2>/dev/null
+    $IP6T -t filter -A OUTPUT -j VLESS_V6_BLOCK 2>/dev/null
+  elif [ "$IPV6_MODE" = "proxy" ]; then
+    if ip -6 rule add fwmark $PROXY_MARK table $TABLE_ID pref 1000 2>/dev/null; then
+      ip -6 route add local default dev lo table $TABLE_ID 2>/dev/null
+      $IP6T -t mangle -N VLESS_OUT6 2>/dev/null
+      $IP6T -t mangle -A VLESS_OUT6 -m mark --mark $XRAY_MARK -j RETURN 2>/dev/null
+      for CIDR6 in ::1/128 fc00::/7 fe80::/10 ff00::/8; do
+        $IP6T -t mangle -A VLESS_OUT6 -d "$CIDR6" -j RETURN 2>/dev/null
+      done
+      $IP6T -t mangle -A VLESS_OUT6 -p tcp -j MARK --set-mark $PROXY_MARK 2>/dev/null
+      $IP6T -t mangle -A VLESS_OUT6 -p udp -j MARK --set-mark $PROXY_MARK 2>/dev/null
+      $IP6T -t mangle -N VLESS_PRE6 2>/dev/null
+      if $IP6T -t mangle -A VLESS_PRE6 -p tcp -m mark --mark $PROXY_MARK -j TPROXY --on-port $TPROXY_PORT --tproxy-mark $PROXY_MARK 2>/dev/null; then
+        $IP6T -t mangle -A VLESS_PRE6 -p udp -m mark --mark $PROXY_MARK -j TPROXY --on-port $TPROXY_PORT --tproxy-mark $PROXY_MARK 2>/dev/null
+        $IP6T -t mangle -A OUTPUT -j VLESS_OUT6 2>/dev/null
+        $IP6T -t mangle -A PREROUTING -j VLESS_PRE6 2>/dev/null
+      else
+        log_msg "IPv6 TPROXY unsupported by kernel; falling back to IPv6 block"
+        while ip -6 rule del fwmark $PROXY_MARK table $TABLE_ID 2>/dev/null; do :; done
+        ip -6 route flush table $TABLE_ID 2>/dev/null
+        $IP6T -t mangle -F VLESS_OUT6 2>/dev/null
+        $IP6T -t mangle -X VLESS_OUT6 2>/dev/null
+        $IP6T -t mangle -F VLESS_PRE6 2>/dev/null
+        $IP6T -t mangle -X VLESS_PRE6 2>/dev/null
+      fi
+    fi
+  fi
+
+  touch "$DATA_DIR/tproxy.active"
+  log_msg "TPROXY applied (dns=$DNS_MODE ipv6=$IPV6_MODE hotspot=$HOTSPOT)"
+  return 0
+}
+
+case "$1" in
+  apply)
+    apply_tproxy
+    ;;
+  clear)
+    clear_tproxy
+    log_msg "TPROXY cleared"
+    ;;
+esac

@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>NETMODsu</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="m3-top-bar">
+        <div class="top-bar-title">
+          <svg class="brand-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2L4 6v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V6l-8-4z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+          <span>NETMODsu</span>
+        </div>
+        <div class="top-bar-actions">
+          <button id="btn-theme" class="m3-icon-btn" type="button" aria-label="Toggle theme" title="Toggle theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+            </svg>
+          </button>
+          <button id="btn-refresh" class="m3-icon-btn" type="button" aria-label="Refresh status" title="Refresh status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="m3-content">
+        <!-- TAB 1: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel active">
+          <div id="hero-card" class="m3-hero-card">
+            <div class="hero-top">
+              <div>
+                <p id="hero-eyebrow" class="m3-label">Tunnel Status</p>
+                <h1 id="hero-title" class="m3-headline">Checking...</h1>
+                <p id="hero-subtitle" class="m3-subtext">Reading KernelSU runtime state</p>
+              </div>
+              <button id="master-switch" class="m3-switch" type="button" role="switch" aria-checked="false" aria-label="Toggle VPN">
+                <span class="m3-switch-track">
+                  <span class="m3-switch-thumb"></span>
+                </span>
+              </button>
+            </div>
+
+            <div class="hero-divider"></div>
+
+            <div class="hero-metrics">
+              <div class="metric-item">
+                <span class="metric-label">Network</span>
+                <span id="metric-network" class="metric-value">--</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Active Node</span>
+                <span id="metric-node" class="metric-value truncate">--</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Real Delay</span>
+                <span id="metric-ping" class="metric-value tabular-nums">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Routing Mode Segmented Control -->
+          <div class="m3-card">
+            <div class="card-header">
+              <div>
+                <h2 class="m3-title-md">Traffic Routing Scope</h2>
+                <p class="m3-body-sm">Auto-bypass Wi-Fi using kernel route events (0% idle CPU)</p>
+              </div>
+            </div>
+            <div class="m3-segmented" role="group" aria-label="Routing mode">
+              <button id="mode-mobile" class="seg-btn active" type="button" data-mode="mobile_only">Mobile Data Only</button>
+              <button id="mode-always" class="seg-btn" type="button" data-mode="always">All Networks</button>
+            </div>
+          </div>
+
+          <!-- NetMod-Style Quick Ping & Exit IP Card -->
+          <div class="m3-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="m3-title-md">Tunnel Latency Check</h2>
+                <p class="m3-body-sm">HTTPS 204 probe through Xray SOCKS5</p>
+              </div>
+              <button id="btn-ping-now" class="m3-btn m3-btn-tonal" type="button">Ping Now</button>
+            </div>
+            <div id="ping-result-box" class="ping-result-grid">
+              <div class="ping-stat">
+                <span class="metric-label">Delay</span>
+                <span id="ping-delay" class="stat-lg tabular-nums">--</span>
+              </div>
+              <div class="ping-stat">
+                <span class="metric-label">TCP Handshake</span>
+                <span id="ping-tcp" class="stat-lg tabular-nums">--</span>
+              </div>
+              <div class="ping-stat">
+                <span class="metric-label">Exit IP / Colo</span>
+                <span id="ping-ip" class="stat-sm tabular-nums">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Add Banner when unconfigured -->
+          <div id="unconfigured-card" class="m3-card m3-card-warn hidden">
+            <h2 class="m3-title-md">No VLESS Profile Active</h2>
+            <p class="m3-body-sm">Paste your unlocked <code>vless://</code> link in Profiles to enable auto-boot routing.</p>
+            <button id="btn-go-profiles" class="m3-btn m3-btn-filled" type="button">Add VLESS Profile</button>
+          </div>
+        </section>
+
+        <!-- TAB 2: PROFILES -->
+        <section id="tab-profiles" class="tab-panel">
+          <div class="m3-card">
+            <h2 class="m3-title-md">Import VLESS URI</h2>
+            <p class="m3-body-sm">Supports Reality, XTLS-Vision, TLS, WebSocket, gRPC, and HTTPUpgrade</p>
+            <textarea id="vless-input" class="m3-textarea" rows="3" placeholder="vless://uuid@server:443?security=tls&type=ws&path=/ws#MyServer"></textarea>
+            <div class="btn-row">
+              <button id="btn-import-vless" class="m3-btn m3-btn-filled" type="button">Import &amp; Activate</button>
+              <button id="btn-ping-all" class="m3-btn m3-btn-outlined" type="button">Ping All</button>
+            </div>
+          </div>
+
+          <div class="section-label-row">
+            <h3 class="m3-title-sm">Saved Profiles</h3>
+            <span id="profile-count" class="m3-body-sm tabular-nums">0 saved</span>
+          </div>
+
+          <div id="profiles-list" class="profiles-stack"></div>
+        </section>
+
+        <!-- TAB 3: SPEEDTEST -->
+        <section id="tab-speedtest" class="tab-panel">
+          <div class="m3-card speed-card">
+            <div class="speed-header">
+              <div>
+                <h2 class="m3-title-md">Built-in Tunnel Speedtest</h2>
+                <p id="speed-phase" class="m3-body-sm">Measures real throughput over your VLESS tunnel</p>
+              </div>
+            </div>
+
+            <div class="gauge-wrap">
+              <svg class="gauge-svg" viewBox="0 0 220 130" aria-hidden="true">
+                <path class="gauge-track" d="M 24 112 A 86 86 0 0 1 196 112" fill="none" stroke-width="14" stroke-linecap="round"/>
+                <path id="gauge-arc" class="gauge-fill" d="M 24 112 A 86 86 0 0 1 196 112" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="270" stroke-dashoffset="270"/>
+              </svg>
+              <div class="gauge-center">
+                <span id="speed-main-val" class="gauge-number tabular-nums">0.0</span>
+                <span id="speed-main-unit" class="gauge-unit">Mbps</span>
+              </div>
+            </div>
+
+            <div class="speed-grid">
+              <div class="speed-metric">
+                <span class="metric-label">Download</span>
+                <span id="speed-dl" class="stat-lg tabular-nums">-- Mbps</span>
+              </div>
+              <div class="speed-metric">
+                <span class="metric-label">Upload</span>
+                <span id="speed-ul" class="stat-lg tabular-nums">-- Mbps</span>
+              </div>
+              <div class="speed-metric">
+                <span class="metric-label">Ping</span>
+                <span id="speed-ping" class="stat-lg tabular-nums">-- ms</span>
+              </div>
+              <div class="speed-metric">
+                <span class="metric-label">Jitter</span>
+                <span id="speed-jitter" class="stat-lg tabular-nums">-- ms</span>
+              </div>
+            </div>
+
+            <div class="speed-footer">
+              <span id="speed-colo" class="m3-body-sm">Server: Cloudflare Speed Edge</span>
+              <button id="btn-run-speedtest" class="m3-btn m3-btn-filled" type="button">Start Speedtest</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: SETTINGS -->
+        <section id="tab-settings" class="tab-panel">
+          <div class="m3-card">
+            <h2 class="m3-title-md">Core Preferences</h2>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Auto-Start at Boot</div>
+                <div class="setting-desc">Automatically enable VLESS routing after every reboot</div>
+              </div>
+              <button id="set-autoboot" class="m3-switch sm" type="button" role="switch" aria-checked="true" aria-label="Auto-start at boot">
+                <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+              </button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Proxy Wi-Fi Hotspot Clients</div>
+                <div class="setting-desc">Route tethered/hotspot devices through VLESS</div>
+              </div>
+              <button id="set-hotspot" class="m3-switch sm" type="button" role="switch" aria-checked="false" aria-label="Proxy hotspot">
+                <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+              </button>
+            </div>
+            <div class="setting-row column">
+              <div class="setting-title">IPv6 Handling</div>
+              <div class="m3-segmented" role="group" aria-label="IPv6 mode">
+                <button class="seg-btn ipv6-btn" type="button" data-ipv6="block">Block (Leak-Safe)</button>
+                <button class="seg-btn ipv6-btn" type="button" data-ipv6="proxy">TPROXY</button>
+                <button class="seg-btn ipv6-btn" type="button" data-ipv6="direct">Direct</button>
+              </div>
+            </div>
+            <div class="setting-row column">
+              <div class="setting-title">DNS Mode</div>
+              <div class="m3-segmented" role="group" aria-label="DNS mode">
+                <button class="seg-btn dns-btn" type="button" data-dns="proxy">Proxy DNS (DoH)</button>
+                <button class="seg-btn dns-btn" type="button" data-dns="direct">Direct System</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <h2 class="m3-title-md">Quick Settings Tile Command</h2>
+            <p class="m3-body-sm">Use this root command in MacroDroid, Tasker, or Quick Settings shortcut apps for a notification-shade toggle:</p>
+            <div class="code-box" id="qs-cmd">sh /data/adb/modules/netmodsu/scripts/toggle.sh</div>
+            <button id="btn-copy-qs" class="m3-btn m3-btn-tonal" type="button">Copy Root Command</button>
+          </div>
+
+          <div class="m3-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="m3-title-md">App Bypass List</h2>
+                <p class="m3-body-sm">Selected apps bypass VLESS (e.g., banking apps)</p>
+              </div>
+              <button id="btn-load-apps" class="m3-btn m3-btn-outlined" type="button">Load Apps</button>
+            </div>
+            <input id="app-search" class="m3-input hidden" type="search" placeholder="Filter package name..." />
+            <div id="apps-list" class="apps-list"></div>
+            <button id="btn-save-apps" class="m3-btn m3-btn-filled hidden" type="button">Apply Bypass Rules</button>
+          </div>
+
+          <div class="m3-card">
+            <div class="card-header-row">
+              <h2 class="m3-title-md">Module &amp; Xray Logs</h2>
+              <div class="btn-row-compact">
+                <button id="btn-refresh-logs" class="m3-btn m3-btn-outlined" type="button">Refresh</button>
+                <button id="btn-clear-logs" class="m3-btn m3-btn-outlined" type="button">Clear</button>
+              </div>
+            </div>
+            <pre id="logs-pre" class="logs-box">Tap Refresh to load device logs.</pre>
+          </div>
+        </section>
+      </main>
+
+      <!-- Material 3 Navigation Bar -->
+      <nav class="m3-nav-bar" aria-label="Primary navigation">
+        <button class="nav-item active" type="button" data-tab="dashboard">
+          <span class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          </span>
+          <span class="nav-label">Status</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="profiles">
+          <span class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>
+          </span>
+          <span class="nav-label">Profiles</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="speedtest">
+          <span class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+          </span>
+          <span class="nav-label">Speedtest</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="settings">
+          <span class="nav-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </span>
+          <span class="nav-label">Settings</span>
+        </button>
+      </nav>
+    </div>
+
+    <div id="toast" class="m3-snackbar" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

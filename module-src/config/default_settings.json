@@ -1,0 +1,9 @@
+{
+  "mode": "mobile_only",
+  "auto_boot": true,
+  "ipv6_mode": "block",
+  "dns_mode": "proxy",
+  "ping_url": "https://cp.cloudflare.com/generate_204",
+  "hotspot_proxy": false,
+  "theme": "auto"
+}

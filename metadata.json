@@ -1,0 +1,6 @@
+{
+  "name": "VlessPulse",
+  "description": "Material 3 KernelSU VLESS Auto-Boot Module & Flashable ZIP Studio with mobile-data-only mode, live toggle, NetMod-style ping, and built-in speedtest.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
