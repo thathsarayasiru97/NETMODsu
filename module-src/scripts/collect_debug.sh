@@ -211,7 +211,7 @@ mask_secrets() {
               }
             }
             if (end_pos > lb) {
-              oinj = ",{\"tag\":\"direct-dns-probe\",\"protocol\":\"freedom\",\"settings\":{\"domainStrategy\":\"UseIPv4\"},\"streamSettings\":{\"sockopt\":{\"mark\":33554432}}}"
+              oinj = ",{\"tag\":\"direct-dns-probe\",\"protocol\":\"freedom\",\"streamSettings\":{\"sockopt\":{\"mark\":33554432,\"domainStrategy\":\"UseIPv4\"}}}"
               out = substr(out, 1, ob + 10 + end_pos - 1) oinj substr(rest, end_pos)
             }
           }

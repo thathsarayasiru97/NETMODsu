@@ -116,13 +116,16 @@
     };
 
     if (security === 'tls') {
+      const effectiveSni = sni || hostHdr || host;
       streamSettings.tlsSettings = {
-        serverName: sni || hostHdr || host,
+        serverName: effectiveSni,
         allowInsecure: allowInsecure,
         fingerprint: fp
       };
       if (vcn) {
         streamSettings.tlsSettings.verifyPeerCertByName = vcn;
+      } else if (!isIpLiteral && !pcs && !allowInsecure && effectiveSni.toLowerCase() !== host.toLowerCase()) {
+        streamSettings.tlsSettings.verifyPeerCertByName = effectiveSni + ',' + host;
       }
       if (pcs) {
         streamSettings.tlsSettings.pinnedPeerCertSha256 = pcs;
@@ -165,7 +168,7 @@
     const dnsServers = isIpLiteral
       ? ['https://1.1.1.1/dns-query', '8.8.8.8']
       : [
-          { address: '1.1.1.1', port: 53, domains: ['full:' + host] },
+          { address: '1.1.1.1', port: 53, domains: ['full:' + host], skipFallback: true },
           { address: '8.8.8.8', port: 53, domains: ['full:' + host], skipFallback: true, finalQuery: true },
           'https://1.1.1.1/dns-query',
           '8.8.8.8'
@@ -263,6 +266,22 @@
           changed = true;
         }
       }
+      if (ob.protocol === 'vless' && ob.streamSettings && ob.streamSettings.security === 'tls' && ob.streamSettings.tlsSettings) {
+        const ts = ob.streamSettings.tlsSettings;
+        const hostIsIp = !serverHost || /^(\d{1,3}\.){3}\d{1,3}$/.test(serverHost) || serverHost.includes(':');
+        if (
+          !hostIsIp &&
+          typeof ts.serverName === 'string' &&
+          ts.serverName &&
+          ts.serverName.toLowerCase() !== serverHost.toLowerCase() &&
+          !ts.verifyPeerCertByName &&
+          !ts.pinnedPeerCertSha256 &&
+          ts.allowInsecure !== true
+        ) {
+          ts.verifyPeerCertByName = ts.serverName + ',' + serverHost;
+          changed = true;
+        }
+      }
     });
 
     const isIpLiteral = !serverHost || /^(\d{1,3}\.){3}\d{1,3}$/.test(serverHost) || serverHost.includes(':');
@@ -275,7 +294,7 @@
         servers: isIpLiteral
           ? ['https://1.1.1.1/dns-query', '8.8.8.8']
           : [
-              { address: '1.1.1.1', port: 53, domains: ['full:' + serverHost] },
+              { address: '1.1.1.1', port: 53, domains: ['full:' + serverHost], skipFallback: true },
               { address: '8.8.8.8', port: 53, domains: ['full:' + serverHost], skipFallback: true, finalQuery: true },
               'https://1.1.1.1/dns-query',
               '8.8.8.8'
@@ -288,13 +307,16 @@
       for (let i = 0; i < cfg.dns.servers.length; i++) {
         const s = cfg.dns.servers[i];
         if (s && typeof s === 'object' && Array.isArray(s.domains) && s.domains.indexOf(targetDomain) !== -1) {
+          if (s.skipFallback !== true) {
+            s.skipFallback = true;
+            changed = true;
+          }
           lastBootstrapIdx = i;
         }
       }
       if (lastBootstrapIdx !== -1) {
         const last = cfg.dns.servers[lastBootstrapIdx];
-        if (last.skipFallback !== true || last.finalQuery !== true) {
-          last.skipFallback = true;
+        if (last.finalQuery !== true) {
           last.finalQuery = true;
           changed = true;
         }

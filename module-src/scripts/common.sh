@@ -324,52 +324,113 @@ build_runtime_config() {
   fi
 
   SERVER_HOST=$(get_server_host "$CONFIG_FILE")
+  SERVER_SNI=$(get_server_sni "$CONFIG_FILE")
   CARRIER_DNS=$(get_carrier_dns)
+  HOST_IS_IP="0"
+  is_ip_literal "$SERVER_HOST" && HOST_IS_IP="1"
   TMP_RT="$RUNTIME_CFG.$$.tmp.json"
 
   INJECT=""
-  if [ -n "$SERVER_HOST" ] && ! is_ip_literal "$SERVER_HOST" && [ -n "$CARRIER_DNS" ]; then
+  if [ -n "$SERVER_HOST" ] && [ "$HOST_IS_IP" = "0" ] && [ -n "$CARRIER_DNS" ]; then
     for DIP in $CARRIER_DNS; do
-      INJECT="${INJECT}{\"address\":\"${DIP}\",\"port\":53,\"domains\":[\"full:${SERVER_HOST}\"]},"
+      INJECT="${INJECT}{\"address\":\"${DIP}\",\"port\":53,\"domains\":[\"full:${SERVER_HOST}\"],\"skipFallback\":true},"
     done
   fi
 
-  # Inject active carrier DNS ahead of public bootstrap resolvers and ensure
-  # the final 8.8.8.8 domain-pinned bootstrap entry has skipFallback + finalQuery
-  # so a UDP:53 failure cannot silently deadlock into DoH over proxy.
-  awk -v inject="$INJECT" -v host="$SERVER_HOST" '
+  # 1. Inject active carrier DNS (skipFallback:true so it is used ONLY for the VLESS host)
+  #    right after the 1.1.1.1 bootstrap entry (or at front of servers[] if 1.1.1.1 isn't present),
+  #    and ensure 1.1.1.1/8.8.8.8 bootstrap entries have skipFallback:true (+ finalQuery:true on 8.8.8.8).
+  # 2. If security=tls, non-IP host, serverName != host, allowInsecure=false, and neither
+  #    verifyPeerCertByName nor pinnedPeerCertSha256 is set, inject
+  #    verifyPeerCertByName: "<sni>,<host>" so SNI-spoofed TikTok/CDN profiles verify cleanly
+  #    without disabling TLS certificate checks.
+  awk -v inject="$INJECT" -v host="$SERVER_HOST" -v sni="$SERVER_SNI" -v host_is_ip="$HOST_IS_IP" '
     {
       gsub(/\r/, "")
       s = s $0 "\n"
     }
     END {
       out = s
-      if (inject != "") {
-        k = "\"servers\""
-        p = index(out, k)
-        if (p > 0) {
-          before = substr(out, 1, p + length(k) - 1)
-          after = substr(out, p + length(k))
-          lb = index(after, "[")
-          if (lb > 0) {
-            out = before substr(after, 1, lb) inject substr(after, lb + 1)
-          }
-        }
-      }
-      if (host != "") {
-        target1 = "{\"address\":\"8.8.8.8\",\"port\":53,\"domains\":[\"full:" host "\"]}"
-        repl = "{\"address\":\"8.8.8.8\",\"port\":53,\"domains\":[\"full:" host "\"],\"skipFallback\":true,\"finalQuery\":true}"
-        tp = index(out, target1)
-        if (tp > 0) {
-          out = substr(out, 1, tp - 1) repl substr(out, tp + length(target1))
+
+      # Ensure 1.1.1.1 bootstrap entry has skipFallback:true (prevents normal domains leaking to UDP:53)
+      if (host != "" && host_is_ip == "0") {
+        b1a = "{\"address\":\"1.1.1.1\",\"port\":53,\"domains\":[\"full:" host "\"]}"
+        b1b = "{\"address\": \"1.1.1.1\", \"port\": 53, \"domains\": [\"full:" host "\"]}"
+        b1r = "{\"address\":\"1.1.1.1\",\"port\":53,\"domains\":[\"full:" host "\"],\"skipFallback\":true}"
+        p1 = index(out, b1a)
+        if (p1 > 0) {
+          out = substr(out, 1, p1 - 1) b1r substr(out, p1 + length(b1a))
         } else {
-          target2 = "{\"address\": \"8.8.8.8\", \"port\": 53, \"domains\": [\"full:" host "\"]}"
-          tp = index(out, target2)
+          p1 = index(out, b1b)
+          if (p1 > 0) {
+            out = substr(out, 1, p1 - 1) b1r substr(out, p1 + length(b1b))
+          }
+        }
+
+        # Inject carrier DNS immediately after 1.1.1.1 bootstrap entry (fallback only for VLESS host)
+        if (inject != "") {
+          pb = index(out, b1r)
+          if (pb > 0) {
+            after_pos = pb + length(b1r)
+            if (substr(out, after_pos, 1) == ",") {
+              out = substr(out, 1, after_pos) inject substr(out, after_pos + 1)
+            } else {
+              out = substr(out, 1, after_pos - 1) "," inject substr(out, after_pos)
+            }
+          } else {
+            k = "\"servers\""
+            ps = index(out, k)
+            if (ps > 0) {
+              before = substr(out, 1, ps + length(k) - 1)
+              after = substr(out, ps + length(k))
+              lb = index(after, "[")
+              if (lb > 0) {
+                out = before substr(after, 1, lb) inject substr(after, lb + 1)
+              }
+            }
+          }
+        }
+
+        # Ensure 8.8.8.8 bootstrap entry has skipFallback:true + finalQuery:true
+        t1 = "{\"address\":\"8.8.8.8\",\"port\":53,\"domains\":[\"full:" host "\"]}"
+        t2 = "{\"address\": \"8.8.8.8\", \"port\": 53, \"domains\": [\"full:" host "\"]}"
+        t3 = "{\"address\":\"8.8.8.8\",\"port\":53,\"domains\":[\"full:" host "\"],\"skipFallback\":true}"
+        tr = "{\"address\":\"8.8.8.8\",\"port\":53,\"domains\":[\"full:" host "\"],\"skipFallback\":true,\"finalQuery\":true}"
+        tp = index(out, t1)
+        if (tp > 0) {
+          out = substr(out, 1, tp - 1) tr substr(out, tp + length(t1))
+        } else {
+          tp = index(out, t2)
           if (tp > 0) {
-            out = substr(out, 1, tp - 1) repl substr(out, tp + length(target2))
+            out = substr(out, 1, tp - 1) tr substr(out, tp + length(t2))
+          } else {
+            tp = index(out, t3)
+            if (tp > 0) {
+              out = substr(out, 1, tp - 1) tr substr(out, tp + length(t3))
+            }
           }
         }
       }
+
+      # Auto-inject verifyPeerCertByName when SNI != host and TLS verification is strict
+      if (host != "" && host_is_ip == "0" && sni != "" && tolower(sni) != tolower(host)) {
+        has_tls = (index(out, "\"tlsSettings\"") > 0)
+        has_vcn = (index(out, "\"verifyPeerCertByName\"") > 0)
+        has_pcs = (index(out, "\"pinnedPeerCertSha256\"") > 0)
+        is_insecure = (index(out, "\"allowInsecure\":true") > 0 || index(out, "\"allowInsecure\": true") > 0)
+        if (has_tls && !has_vcn && !has_pcs && !is_insecure) {
+          tk = "\"tlsSettings\""
+          pt = index(out, tk)
+          pre = substr(out, 1, pt + length(tk) - 1)
+          post = substr(out, pt + length(tk))
+          lb = index(post, "{")
+          if (lb > 0) {
+            vinj = "\"verifyPeerCertByName\":\"" sni "," host "\","
+            out = pre substr(post, 1, lb) vinj substr(post, lb + 1)
+          }
+        }
+      }
+
       printf "%s", out
     }
   ' "$CONFIG_FILE" > "$TMP_RT" 2>/dev/null

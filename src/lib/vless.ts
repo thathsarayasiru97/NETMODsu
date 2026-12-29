@@ -116,13 +116,16 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
   };
 
   if (security === 'tls') {
+    const effectiveSni = sni || hostHdr || host;
     const tlsSettings: Record<string, unknown> = {
-      serverName: sni || hostHdr || host,
+      serverName: effectiveSni,
       allowInsecure,
       fingerprint: fp,
     };
     if (vcn) {
       tlsSettings.verifyPeerCertByName = vcn;
+    } else if (!isIpLiteral && !pcs && !allowInsecure && effectiveSni.toLowerCase() !== host.toLowerCase()) {
+      tlsSettings.verifyPeerCertByName = `${effectiveSni},${host}`;
     }
     if (pcs) {
       tlsSettings.pinnedPeerCertSha256 = pcs;
@@ -166,7 +169,7 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
   const dnsServers = isIpLiteral
     ? ['https://1.1.1.1/dns-query', '8.8.8.8']
     : [
-        { address: '1.1.1.1', port: 53, domains: [`full:${host}`] },
+        { address: '1.1.1.1', port: 53, domains: [`full:${host}`], skipFallback: true },
         { address: '8.8.8.8', port: 53, domains: [`full:${host}`], skipFallback: true, finalQuery: true },
         'https://1.1.1.1/dns-query',
         '8.8.8.8',
@@ -291,6 +294,29 @@ export function migrateVlessConfig(config: Record<string, unknown>): boolean {
         changed = true;
       }
     }
+    if (
+      ob.protocol === 'vless' &&
+      ob.streamSettings &&
+      typeof ob.streamSettings === 'object' &&
+      (ob.streamSettings as Record<string, unknown>).security === 'tls' &&
+      (ob.streamSettings as Record<string, unknown>).tlsSettings &&
+      typeof (ob.streamSettings as Record<string, unknown>).tlsSettings === 'object'
+    ) {
+      const ts = (ob.streamSettings as Record<string, unknown>).tlsSettings as Record<string, unknown>;
+      const hostIsIp = !serverHost || /^(\d{1,3}\.){3}\d{1,3}$/.test(serverHost) || serverHost.includes(':');
+      if (
+        !hostIsIp &&
+        typeof ts.serverName === 'string' &&
+        ts.serverName &&
+        ts.serverName.toLowerCase() !== serverHost.toLowerCase() &&
+        !ts.verifyPeerCertByName &&
+        !ts.pinnedPeerCertSha256 &&
+        ts.allowInsecure !== true
+      ) {
+        ts.verifyPeerCertByName = `${ts.serverName},${serverHost}`;
+        changed = true;
+      }
+    }
   }
 
   const isIpLiteral = !serverHost || /^(\d{1,3}\.){3}\d{1,3}$/.test(serverHost) || serverHost.includes(':');
@@ -307,7 +333,7 @@ export function migrateVlessConfig(config: Record<string, unknown>): boolean {
       servers: isIpLiteral
         ? ['https://1.1.1.1/dns-query', '8.8.8.8']
         : [
-            { address: '1.1.1.1', port: 53, domains: [`full:${serverHost}`] },
+            { address: '1.1.1.1', port: 53, domains: [`full:${serverHost}`], skipFallback: true },
             { address: '8.8.8.8', port: 53, domains: [`full:${serverHost}`], skipFallback: true, finalQuery: true },
             'https://1.1.1.1/dns-query',
             '8.8.8.8',
@@ -320,13 +346,16 @@ export function migrateVlessConfig(config: Record<string, unknown>): boolean {
     for (let i = 0; i < dns.servers.length; i++) {
       const s = dns.servers[i] as Record<string, unknown> | null;
       if (s && typeof s === 'object' && Array.isArray(s.domains) && s.domains.includes(targetDomain)) {
+        if (s.skipFallback !== true) {
+          s.skipFallback = true;
+          changed = true;
+        }
         lastBootstrapIdx = i;
       }
     }
     if (lastBootstrapIdx !== -1) {
       const last = dns.servers[lastBootstrapIdx] as Record<string, unknown>;
-      if (last.skipFallback !== true || last.finalQuery !== true) {
-        last.skipFallback = true;
+      if (last.finalQuery !== true) {
         last.finalQuery = true;
         changed = true;
       }
