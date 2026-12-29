@@ -1,6 +1,6 @@
 id=netmodsu
 name=NETMODsu
-version=v1.0.12
-versionCode=10012
+version=v1.0.13
+versionCode=10013
 author=NETMODsu
 description=Auto-boot VLESS (Xray) transparent proxy with Mobile-Data-Only mode, live toggle, NetMod-style real ping, built-in speedtest, and Material 3 WebUI.
