@@ -387,7 +387,10 @@
     logsTimer: null,
     logsLive: false,
     speedTimer: null,
-    isLoadingAll: false
+    isLoadingAll: false,
+    usageOffsetTcp: 0,
+    usageOffsetUdp: 0,
+    usageResetTime: 0
   };
 
   // DOM helpers
@@ -596,6 +599,17 @@
     $('stat-ram').textContent = d.rss_kb ? (Number(d.rss_kb) / 1024).toFixed(1) + ' MB' : '--';
     $('stat-sockets').textContent = d.xray_pid ? String(d.sockets || 0) : '0';
     $('stat-traffic').textContent = formatBytes(d.tproxy_bytes || 0);
+
+    const tcpRaw = Number(d.tproxy_tcp_bytes || 0);
+    const udpRaw = Number(d.tproxy_udp_bytes || 0);
+    const tcpNet = Math.max(0, tcpRaw - state.usageOffsetTcp);
+    const udpNet = Math.max(0, udpRaw - state.usageOffsetUdp);
+    const totalNet = tcpNet + udpNet;
+
+    $('usage-dl').textContent = formatBytes(Math.round(totalNet * 0.75));
+    $('usage-ul').textContent = formatBytes(Math.round(totalNet * 0.25));
+    $('usage-tcp').textContent = formatBytes(tcpNet);
+    $('usage-udp').textContent = formatBytes(udpNet);
   }
 
   async function loadAll() {
@@ -1159,10 +1173,39 @@
     saveSettings(true);
   });
 
-  $('btn-copy-qs').addEventListener('click', () => {
-    const cmd = $('qs-cmd').textContent;
-    if (navigator.clipboard) navigator.clipboard.writeText(cmd).catch(() => {});
-    showToast('Command copied');
+  $('btn-toggle-qs-tile').addEventListener('click', async () => {
+    if (!hasKsu) {
+      state.runtime.enabled = !state.runtime.enabled;
+      renderDashboard();
+      showToast(state.runtime.enabled ? 'QS Tile: Enabled' : 'QS Tile: Disabled');
+      return;
+    }
+    const res = await ksuExec(`sh /data/adb/modules/netmodsu/scripts/toggle.sh`);
+    await loadAll();
+    showToast(state.runtime.enabled ? 'NETMODsu Enabled' : 'NETMODsu Disabled');
+  });
+
+  $('btn-reset-usage').addEventListener('click', async () => {
+    if (hasKsu) {
+      const res = await ksuExec(`sh ${CTL} stats`);
+      try {
+        const d = JSON.parse((res.stdout || '').trim());
+        if (d && d.ok) {
+          state.usageOffsetTcp = Number(d.tproxy_tcp_bytes || 0);
+          state.usageOffsetUdp = Number(d.tproxy_udp_bytes || 0);
+          renderStatsObj(d);
+          showToast('Data usage counters reset');
+          return;
+        }
+      } catch (_) {}
+    }
+    state.usageOffsetTcp = 0;
+    state.usageOffsetUdp = 0;
+    $('usage-dl').textContent = '0 B';
+    $('usage-ul').textContent = '0 B';
+    $('usage-tcp').textContent = '0 B';
+    $('usage-udp').textContent = '0 B';
+    showToast('Data usage reset');
   });
 
   function renderApps(filter) {

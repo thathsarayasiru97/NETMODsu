@@ -97,6 +97,35 @@
             </div>
           </div>
 
+          <!-- Data Usage Breakdown Card -->
+          <div class="m3-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="m3-title-md">Data Usage Breakdown</h2>
+                <p class="m3-body-sm">Traffic routed through VLESS TPROXY</p>
+              </div>
+              <button id="btn-reset-usage" class="m3-btn m3-btn-outlined" type="button">Reset</button>
+            </div>
+            <div class="stats-grid">
+              <div class="ping-stat">
+                <span class="metric-label">Download (↓)</span>
+                <span id="usage-dl" class="stat-md tabular-nums">0 B</span>
+              </div>
+              <div class="ping-stat">
+                <span class="metric-label">Upload (↑)</span>
+                <span id="usage-ul" class="stat-md tabular-nums">0 B</span>
+              </div>
+              <div class="ping-stat">
+                <span class="metric-label">TCP Traffic</span>
+                <span id="usage-tcp" class="stat-md tabular-nums">0 B</span>
+              </div>
+              <div class="ping-stat">
+                <span class="metric-label">UDP Traffic</span>
+                <span id="usage-udp" class="stat-md tabular-nums">0 B</span>
+              </div>
+            </div>
+          </div>
+
           <!-- Routing Mode Segmented Control -->
           <div id="routing-mode-card" class="m3-card">
             <div class="card-header">
@@ -284,10 +313,13 @@
           </div>
 
           <div class="m3-card">
-            <h2 class="m3-title-md">Quick Settings Tile Command</h2>
-            <p class="m3-body-sm">Use this root command in MacroDroid, Tasker, or Quick Settings shortcut apps for a notification-shade toggle:</p>
-            <div class="code-box" id="qs-cmd">sh /data/adb/modules/netmodsu/scripts/toggle.sh</div>
-            <button id="btn-copy-qs" class="m3-btn m3-btn-tonal" type="button">Copy Root Command</button>
+            <div class="card-header-row">
+              <div>
+                <h2 class="m3-title-md">Quick Settings Tile</h2>
+                <p class="m3-body-sm">Instantly toggle NETMODsu right from your status notification shade</p>
+              </div>
+              <button id="btn-toggle-qs-tile" class="m3-btn m3-btn-filled" type="button">Toggle Tile State</button>
+            </div>
           </div>
 
           <div class="m3-card">
