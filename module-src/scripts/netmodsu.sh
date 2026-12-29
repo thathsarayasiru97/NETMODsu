@@ -33,12 +33,19 @@ trap 'release_xray_lock' EXIT INT TERM
 cleanup_orphan_xray() {
   KEEP_PID="$1"
   FOUND=0
-  for PDIR in /proc/[0-9]*; do
-    PID="${PDIR#/proc/}"
+  if command -v pidof >/dev/null 2>&1; then
+    PIDS=$(pidof xray 2>/dev/null)
+  else
+    PIDS=""
+    for PDIR in /proc/[0-9]*; do
+      PIDS="$PIDS ${PDIR#/proc/}"
+    done
+  fi
+  for PID in $PIDS; do
     [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
     [ -n "$KEEP_PID" ] && [ "$PID" = "$KEEP_PID" ] && continue
-    [ -r "$PDIR/cmdline" ] || continue
-    CMD=$(tr '\0' ' ' < "$PDIR/cmdline" 2>/dev/null)
+    [ -r "/proc/$PID/cmdline" ] || continue
+    CMD=$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null)
     case "$CMD" in
       *"/modules/netmodsu/bin/xray"*)
         kill "$PID" 2>/dev/null
@@ -47,13 +54,13 @@ cleanup_orphan_xray() {
     esac
   done
   if [ "$FOUND" = "1" ]; then
-    sleep 1
-    for PDIR in /proc/[0-9]*; do
-      PID="${PDIR#/proc/}"
+    sleep 0.3 2>/dev/null || sleep 1
+    for PID in $PIDS; do
       [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
       [ -n "$KEEP_PID" ] && [ "$PID" = "$KEEP_PID" ] && continue
-      [ -r "$PDIR/cmdline" ] || continue
-      CMD=$(tr '\0' ' ' < "$PDIR/cmdline" 2>/dev/null)
+      kill -0 "$PID" 2>/dev/null || continue
+      [ -r "/proc/$PID/cmdline" ] || continue
+      CMD=$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null)
       case "$CMD" in
         *"/modules/netmodsu/bin/xray"*)
           kill -9 "$PID" 2>/dev/null
@@ -83,9 +90,9 @@ start_xray() {
   if grep -Eq '"mark"[[:space:]]*:[[:space:]]*255|https\+local://' "$CONFIG_FILE" 2>/dev/null; then
     log_msg "WARN: config.json uses legacy mark 255 or https+local DNS; open WebUI to auto-upgrade"
   fi
-  # Build runtime_config.json with active carrier DNS for VLESS host bootstrap
-  CFG_TO_RUN=$(build_runtime_config)
+  # Fetch carrier DNS once and pass it to build_runtime_config (avoids duplicate dumpsys call)
   CUR_DNS=$(get_carrier_dns)
+  CFG_TO_RUN=$(build_runtime_config "$CUR_DNS")
   # Keep xray.log bounded and mark fresh starts clearly
   if [ -f "$XRAY_LOG" ] && [ "$(wc -l < "$XRAY_LOG" 2>/dev/null || echo 0)" -gt 300 ]; then
     tail -n 100 "$XRAY_LOG" > "$XRAY_LOG.tmp" && mv "$XRAY_LOG.tmp" "$XRAY_LOG"
@@ -93,7 +100,7 @@ start_xray() {
   printf '=== NETMODsu starting Xray (%s) cfg=%s dns=%s ===\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo boot)" "$CFG_TO_RUN" "${CUR_DNS:-none}" >> "$XRAY_LOG"
   nohup "$XRAY_BIN" run -format json -c "$CFG_TO_RUN" >/dev/null 2>>"$XRAY_LOG" &
   echo $! > "$XRAY_PID"
-  sleep 1
+  sleep 0.4 2>/dev/null || sleep 1
   if is_proc_running "$XRAY_PID" "xray"; then
     log_msg "Xray started (PID $(cat "$XRAY_PID"), dns=${CUR_DNS:-none})"
     return 0
@@ -105,14 +112,16 @@ start_xray() {
 }
 
 stop_xray() {
+  STOPPED_PID=""
   if is_proc_running "$XRAY_PID" "xray"; then
     PID=$(cat "$XRAY_PID")
+    STOPPED_PID="$PID"
     kill "$PID" 2>/dev/null
-    sleep 1
-    kill -9 "$PID" 2>/dev/null
+    sleep 0.25 2>/dev/null || sleep 1
+    kill -0 "$PID" 2>/dev/null && kill -9 "$PID" 2>/dev/null
     log_msg "Xray stopped"
   fi
-  kill_proc_match "/modules/netmodsu/bin/xray"
+  cleanup_orphan_xray "$STOPPED_PID"
   rm -f "$XRAY_PID"
 }
 
@@ -122,7 +131,6 @@ start_watcher() {
   fi
   rm -f "$WATCHER_PID"
   nohup sh "$SCRIPT_DIR/net_watcher.sh" >/dev/null 2>&1 &
-  sleep 1
 }
 
 stop_watcher() {
@@ -135,6 +143,61 @@ stop_watcher() {
     rm -f "$WATCHER_PID"
   fi
   kill_proc_match "netmodsu/scripts/net_watcher.sh"
+}
+
+emit_fast_status() {
+  if [ -s "$RUNTIME_FILE" ]; then
+    cat "$RUNTIME_FILE"
+  else
+    EN_BOOL="true"
+    [ "$(get_enabled_state)" = "0" ] && EN_BOOL="false"
+    XR="false"
+    is_proc_running "$XRAY_PID" "xray" && XR="true"
+    CF="false"
+    [ -s "$CONFIG_FILE" ] && ! grep -q "YOUR_UUID_HERE" "$CONFIG_FILE" 2>/dev/null && CF="true"
+    printf '{"active":false,"enabled":%s,"mode":"%s","network":"none","iface":"none","xray_running":%s,"config_ready":%s}\n' \
+      "$EN_BOOL" "$(json_get "$SETTINGS_FILE" "mode" "mobile_only")" "$XR" "$CF"
+  fi
+}
+
+emit_stats_json() {
+  XPID=""
+  UPTIME_SEC=0
+  RSS_KB=0
+  SOCKETS=0
+  TPROXY_BYTES=0
+  TPROXY_TCP_BYTES=0
+  TPROXY_UDP_BYTES=0
+  if is_proc_running "$XRAY_PID" "xray"; then
+    XPID=$(cat "$XRAY_PID" 2>/dev/null | tr -d '[:space:]')
+    RSS_KB=$(awk '/^VmRSS:/{print $2; exit}' "/proc/$XPID/status" 2>/dev/null)
+    RSS_KB="${RSS_KB:-0}"
+    if [ -d "/proc/$XPID/fd" ]; then
+      SOCKETS=$(ls -l "/proc/$XPID/fd" 2>/dev/null | grep -c 'socket:' 2>/dev/null)
+      SOCKETS="${SOCKETS:-0}"
+    fi
+    NOW_S=$(date '+%s' 2>/dev/null || echo 0)
+    START_S=$(stat -c %Y "/proc/$XPID" 2>/dev/null || echo 0)
+    if [ "${NOW_S:-0}" -gt 0 ] && [ "${START_S:-0}" -gt 0 ] && [ "$NOW_S" -ge "$START_S" ]; then
+      UPTIME_SEC=$((NOW_S - START_S))
+    fi
+  fi
+  if command -v iptables >/dev/null 2>&1; then
+    IPT_STATS=$(iptables -t mangle -L VLESS_PRE -v -x -n 2>/dev/null | awk '
+      /TPROXY/ {
+        b = $2 + 0;
+        if ($4 == "tcp" || $4 == "6") tcp += b;
+        else if ($4 == "udp" || $4 == "17") udp += b;
+        tot += b;
+      }
+      END { printf "%d %d %d", tot + 0, tcp + 0, udp + 0 }
+    ')
+    TPROXY_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $1}')
+    TPROXY_TCP_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $2}')
+    TPROXY_UDP_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $3}')
+  fi
+  printf '{"ok":true,"xray_pid":%s,"uptime_sec":%s,"rss_kb":%s,"sockets":%s,"tproxy_bytes":%s,"tproxy_tcp_bytes":%s,"tproxy_udp_bytes":%s}\n' \
+    "${XPID:-0}" "${UPTIME_SEC:-0}" "${RSS_KB:-0}" "${SOCKETS:-0}" "${TPROXY_BYTES:-0}" "${TPROXY_TCP_BYTES:-0}" "${TPROXY_UDP_BYTES:-0}"
 }
 
 case "$1" in
@@ -186,15 +249,35 @@ case "$1" in
     sh "$SCRIPT_DIR/net_watcher.sh" --once
     ;;
   status)
-    sh "$SCRIPT_DIR/net_watcher.sh" --once
-    cat "$RUNTIME_FILE" 2>/dev/null || printf '{"active":false,"enabled":false,"mode":"mobile_only","network":"none","iface":"none","xray_running":false,"config_ready":false}\n'
+    # Fast read-only status (avoids blocking UI on xray -test / dumpsys)
+    if [ "$2" = "--sync" ]; then
+      sh "$SCRIPT_DIR/net_watcher.sh" --once >/dev/null 2>&1
+    fi
+    emit_fast_status
+    ;;
+  ui-bundle)
+    # Single root shell call to hydrate the whole WebUI cleanly (avoids 7 concurrent su forks)
+    printf '___RUNTIME___\n'
+    emit_fast_status
+    printf '\n___SETTINGS___\n'
+    cat "$SETTINGS_FILE" 2>/dev/null
+    printf '\n___PROFILES___\n'
+    cat "$PROFILES_FILE" 2>/dev/null
+    printf '\n___BYPASS___\n'
+    cat "$BYPASS_FILE" 2>/dev/null
+    printf '\n___SPEEDTEST___\n'
+    cat "$SPEEDTEST_FILE" 2>/dev/null
+    printf '\n___HISTORY___\n'
+    cat "$DATA_DIR/speedtest_history.json" 2>/dev/null
+    printf '\n___STATS___\n'
+    emit_stats_json
     ;;
   set-state)
     VAL="$2"
     [ "$VAL" = "1" ] || VAL="0"
     echo "$VAL" > "$STATE_FILE"
     sh "$SCRIPT_DIR/netmodsu.sh" sync >/dev/null 2>&1
-    cat "$RUNTIME_FILE"
+    emit_fast_status
     ;;
   save-config-b64)
     B64="$2"
@@ -210,10 +293,15 @@ case "$1" in
     fi
     if "$XRAY_BIN" run -test -format json -c "$TMP_CFG" >/dev/null 2>&1; then
       mv "$TMP_CFG" "$CONFIG_FILE"
+      CUR_SIG=$(stat -c '%s_%Y' "$CONFIG_FILE" 2>/dev/null || wc -c < "$CONFIG_FILE" 2>/dev/null | tr -d '[:space:]')
+      [ -n "$CUR_SIG" ] && printf '%s' "$CUR_SIG" > "$CONFIG_VALID_STAMP"
       rm -f "$RUNTIME_DNS_FILE" "$RUNTIME_CFG"
       log_msg "Updated Xray config.json"
-      sh "$SCRIPT_DIR/netmodsu.sh" restart >/dev/null 2>&1
-      printf '{"ok":true}\n'
+      sh "$SCRIPT_DIR/netmodsu.sh" reload-xray >/dev/null 2>&1
+      sh "$SCRIPT_DIR/net_watcher.sh" --once >/dev/null 2>&1
+      printf '{"ok":true,"runtime":'
+      emit_fast_status | tr -d '\n'
+      printf '}\n'
     else
       ERR=$("$XRAY_BIN" run -test -format json -c "$TMP_CFG" 2>&1 | tail -n 3 | tr '\n' ' ' | sed 's/"/\\"/g')
       rm -f "$TMP_CFG"
@@ -223,12 +311,15 @@ case "$1" in
     ;;
   save-settings-b64)
     B64="$2"
+    SKIP_SYNC="${3:-}"
     TMP_SET="$DATA_DIR/settings.$$.tmp.json"
     if [ -n "$B64" ] && printf '%s' "$B64" | decode_b64 > "$TMP_SET" && [ -s "$TMP_SET" ]; then
       mv "$TMP_SET" "$SETTINGS_FILE"
-      log_msg "Updated settings.json"
-      sh "$SCRIPT_DIR/netmodsu.sh" sync >/dev/null 2>&1
-      cat "$SETTINGS_FILE"
+      if [ "$SKIP_SYNC" != "skip-sync" ]; then
+        log_msg "Updated settings.json"
+        sh "$SCRIPT_DIR/net_watcher.sh" --once >/dev/null 2>&1
+      fi
+      emit_fast_status
     else
       rm -f "$TMP_SET"
       printf '{"ok":false,"error":"Failed to save settings"}\n'
@@ -288,43 +379,7 @@ case "$1" in
     }' | sort
     ;;
   stats)
-    XPID=""
-    UPTIME_SEC=0
-    RSS_KB=0
-    SOCKETS=0
-    TPROXY_BYTES=0
-    TPROXY_TCP_BYTES=0
-    TPROXY_UDP_BYTES=0
-    if is_proc_running "$XRAY_PID" "xray"; then
-      XPID=$(cat "$XRAY_PID" 2>/dev/null | tr -d '[:space:]')
-      RSS_KB=$(awk '/^VmRSS:/{print $2; exit}' "/proc/$XPID/status" 2>/dev/null)
-      RSS_KB="${RSS_KB:-0}"
-      if [ -d "/proc/$XPID/fd" ]; then
-        SOCKETS=$(ls -l "/proc/$XPID/fd" 2>/dev/null | grep -c 'socket:' 2>/dev/null)
-        SOCKETS="${SOCKETS:-0}"
-      fi
-      NOW_S=$(date '+%s' 2>/dev/null || echo 0)
-      START_S=$(stat -c %Y "/proc/$XPID" 2>/dev/null || echo 0)
-      if [ "${NOW_S:-0}" -gt 0 ] && [ "${START_S:-0}" -gt 0 ] && [ "$NOW_S" -ge "$START_S" ]; then
-        UPTIME_SEC=$((NOW_S - START_S))
-      fi
-    fi
-    if command -v iptables >/dev/null 2>&1; then
-      IPT_STATS=$(iptables -t mangle -L VLESS_PRE -v -x -n 2>/dev/null | awk '
-        /TPROXY/ {
-          b = $2 + 0;
-          if ($4 == "tcp" || $4 == "6") tcp += b;
-          else if ($4 == "udp" || $4 == "17") udp += b;
-          tot += b;
-        }
-        END { printf "%d %d %d", tot + 0, tcp + 0, udp + 0 }
-      ')
-      TPROXY_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $1}')
-      TPROXY_TCP_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $2}')
-      TPROXY_UDP_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $3}')
-    fi
-    printf '{"ok":true,"xray_pid":%s,"uptime_sec":%s,"rss_kb":%s,"sockets":%s,"tproxy_bytes":%s,"tproxy_tcp_bytes":%s,"tproxy_udp_bytes":%s}\n' \
-      "${XPID:-0}" "${UPTIME_SEC:-0}" "${RSS_KB:-0}" "${SOCKETS:-0}" "${TPROXY_BYTES:-0}" "${TPROXY_TCP_BYTES:-0}" "${TPROXY_UDP_BYTES:-0}"
+    emit_stats_json
     ;;
   logs)
     SRC="${2:-all}"

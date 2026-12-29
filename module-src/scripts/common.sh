@@ -107,6 +107,7 @@ kill_proc_match() {
   MATCH="$1"
   [ -n "$MATCH" ] || return 0
   MYPID=$$
+  KILLED=0
   for PDIR in /proc/[0-9]*; do
     PID="${PDIR#/proc/}"
     [ "$PID" = "$MYPID" ] || [ "$PID" = "$PPID" ] && continue
@@ -114,10 +115,11 @@ kill_proc_match() {
     CMD=$(tr '\0' ' ' < "$PDIR/cmdline" 2>/dev/null)
     case "$CMD" in
       *"$MATCH"*)
-        kill "$PID" 2>/dev/null
+        kill "$PID" 2>/dev/null && KILLED=1
         ;;
     esac
   done
+  [ "$KILLED" = "1" ] || return 0
   sleep 1
   for PDIR in /proc/[0-9]*; do
     PID="${PDIR#/proc/}"
@@ -139,12 +141,27 @@ decode_b64() {
   base64 -d 2>/dev/null
 }
 
+CONFIG_VALID_STAMP="$DATA_DIR/.cfg_valid"
+
 is_config_ready() {
   [ -s "$CONFIG_FILE" ] || return 1
   if grep -q "YOUR_UUID_HERE" "$CONFIG_FILE" 2>/dev/null; then
     return 1
   fi
-  "$XRAY_BIN" run -test -format json -c "$CONFIG_FILE" >/dev/null 2>&1
+  # Fast-path: avoid spawning xray -test (~1-3s on ARM64) when config.json hasn't changed
+  CUR_SIG=$(stat -c '%s_%Y' "$CONFIG_FILE" 2>/dev/null || wc -c < "$CONFIG_FILE" 2>/dev/null | tr -d '[:space:]')
+  if [ -n "$CUR_SIG" ] && [ -f "$CONFIG_VALID_STAMP" ]; then
+    OLD_SIG=$(cat "$CONFIG_VALID_STAMP" 2>/dev/null)
+    if [ "$CUR_SIG" = "$OLD_SIG" ]; then
+      return 0
+    fi
+  fi
+  if "$XRAY_BIN" run -test -format json -c "$CONFIG_FILE" >/dev/null 2>&1; then
+    [ -n "$CUR_SIG" ] && printf '%s' "$CUR_SIG" > "$CONFIG_VALID_STAMP"
+    return 0
+  fi
+  rm -f "$CONFIG_VALID_STAMP"
+  return 1
 }
 
 get_network_info() {
@@ -190,7 +207,8 @@ is_ip_literal() {
 }
 
 get_carrier_dns() {
-  ACTIVE_IF=$(get_network_info | awk '{print $2}')
+  ACTIVE_IF="${1:-}"
+  [ -z "$ACTIVE_IF" ] && ACTIVE_IF=$(get_network_info | awk '{print $2}')
   RAW_DNS=""
   DUMP=$(dumpsys connectivity 2>/dev/null)
   if [ -n "$DUMP" ]; then
@@ -325,7 +343,8 @@ build_runtime_config() {
 
   SERVER_HOST=$(get_server_host "$CONFIG_FILE")
   SERVER_SNI=$(get_server_sni "$CONFIG_FILE")
-  CARRIER_DNS=$(get_carrier_dns)
+  CARRIER_DNS="${1:-}"
+  [ -z "$CARRIER_DNS" ] && CARRIER_DNS=$(get_carrier_dns)
   HOST_IS_IP="0"
   is_ip_literal "$SERVER_HOST" && HOST_IS_IP="1"
   TMP_RT="$RUNTIME_CFG.$$.tmp.json"

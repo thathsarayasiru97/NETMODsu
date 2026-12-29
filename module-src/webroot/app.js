@@ -386,7 +386,8 @@
     rawLogs: '',
     logsTimer: null,
     logsLive: false,
-    speedTimer: null
+    speedTimer: null,
+    isLoadingAll: false
   };
 
   // DOM helpers
@@ -547,89 +548,140 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  function parseUiBundle(raw) {
+    const out = { runtime: '', settings: '', profiles: '', bypass: '', speedtest: '', history: '', stats: '' };
+    const map = [
+      ['___RUNTIME___', 'runtime'],
+      ['___SETTINGS___', 'settings'],
+      ['___PROFILES___', 'profiles'],
+      ['___BYPASS___', 'bypass'],
+      ['___SPEEDTEST___', 'speedtest'],
+      ['___HISTORY___', 'history'],
+      ['___STATS___', 'stats']
+    ];
+    let curKey = null;
+    const buf = [];
+    const flush = () => {
+      if (curKey) out[curKey] = buf.join('\n').trim();
+      buf.length = 0;
+    };
+    String(raw || '').replace(/\r/g, '').split('\n').forEach((line) => {
+      const marker = map.find(([m]) => line.trim() === m);
+      if (marker) {
+        flush();
+        curKey = marker[1];
+      } else if (curKey) {
+        buf.push(line);
+      }
+    });
+    flush();
+    return out;
+  }
+
+  function renderStatsObj(d) {
+    if (!d || !d.ok) return;
+    $('stat-uptime').textContent = d.xray_pid ? formatDuration(d.uptime_sec) : 'Stopped';
+    $('stat-ram').textContent = d.rss_kb ? (Number(d.rss_kb) / 1024).toFixed(1) + ' MB' : '--';
+    $('stat-sockets').textContent = d.xray_pid ? String(d.sockets || 0) : '0';
+    $('stat-traffic').textContent = formatBytes(d.tproxy_bytes || 0);
+  }
+
   async function loadAll() {
-    if (!hasKsu) {
-      // Browser preview demo mode
-      state.runtime = { active: true, enabled: true, mode: 'mobile_only', network: 'mobile', iface: 'rmnet_data0', xray_running: true, config_ready: state.profiles.length > 0 };
+    if (state.isLoadingAll) return;
+    state.isLoadingAll = true;
+    try {
+      if (!hasKsu) {
+        // Browser preview demo mode
+        state.runtime = { active: true, enabled: true, mode: 'mobile_only', network: 'mobile', iface: 'rmnet_data0', xray_running: true, config_ready: state.profiles.length > 0 };
+        renderDashboard();
+        renderSettings();
+        renderProfiles();
+        renderSpeedHistory();
+        loadStats();
+        return;
+      }
+
+      const bundleRes = await ksuExec(`sh ${CTL} ui-bundle`);
+      const parts = parseUiBundle(bundleRes.stdout);
+
+      try { if (parts.runtime) state.runtime = JSON.parse(parts.runtime); } catch (_) {}
+      try { if (parts.settings) state.settings = Object.assign(state.settings, JSON.parse(parts.settings)); } catch (_) {}
+      try {
+        if (parts.profiles) {
+          const parsed = JSON.parse(parts.profiles);
+          if (Array.isArray(parsed)) state.profiles = parsed;
+          else if (parsed && Array.isArray(parsed.profiles)) {
+            state.profiles = parsed.profiles;
+            state.activeProfileId = parsed.activeId || null;
+          }
+        }
+      } catch (_) {}
+
+      let migratedAny = false;
+      state.profiles.forEach((p) => {
+        if (p && p.config && migrateVlessConfig(p.config)) {
+          migratedAny = true;
+        }
+      });
+      if (migratedAny && hasKsu) {
+        const payload = JSON.stringify({ activeId: state.activeProfileId, profiles: state.profiles });
+        await ksuExec(`sh ${CTL} save-profiles-b64 '${toBase64(payload)}'`);
+        const activeProf = state.profiles.find((p) => p.id === state.activeProfileId);
+        if (activeProf && activeProf.config) {
+          const cfgB64 = toBase64(JSON.stringify(activeProf.config));
+          await ksuExec(`sh ${CTL} save-profile-cfg-b64 '${activeProf.id}' '${cfgB64}'`);
+          const applyRes = await ksuExec(`sh ${CTL} save-config-b64 '${cfgB64}'`);
+          if (applyRes.errno === 0) {
+            try {
+              const ad = JSON.parse((applyRes.stdout || '').trim());
+              if (ad && ad.runtime) state.runtime = ad.runtime;
+            } catch (_) {}
+            showToast('Upgraded active profile DNS & routing');
+          }
+        }
+      }
+
+      state.bypassUids = new Set((parts.bypass || '').split(/\s+/).map((x) => x.trim()).filter(Boolean));
+      try {
+        if (parts.history) {
+          const h = JSON.parse(parts.history);
+          if (Array.isArray(h)) state.speedHistory = h.slice(0, 10);
+        }
+      } catch (_) {}
+      try {
+        if (parts.speedtest) {
+          const spd = JSON.parse(parts.speedtest);
+          applySpeedtestData(spd, true);
+        }
+      } catch (_) {}
+      try {
+        if (parts.stats) {
+          renderStatsObj(JSON.parse(parts.stats));
+        }
+      } catch (_) {}
       renderDashboard();
       renderSettings();
       renderProfiles();
       renderSpeedHistory();
-      loadStats();
-      return;
+    } finally {
+      state.isLoadingAll = false;
     }
-
-    const [stRes, setRes, profRes, bypRes, spdRes, histRes] = await Promise.all([
-      ksuExec(`sh ${CTL} status`),
-      ksuExec(`cat ${DATA_DIR}/settings.json 2>/dev/null`),
-      ksuExec(`cat ${DATA_DIR}/profiles.json 2>/dev/null`),
-      ksuExec(`cat ${DATA_DIR}/bypass_uids 2>/dev/null`),
-      ksuExec(`cat ${DATA_DIR}/speedtest.json 2>/dev/null`),
-      ksuExec(`cat ${DATA_DIR}/speedtest_history.json 2>/dev/null`)
-    ]);
-
-    try { state.runtime = JSON.parse(stRes.stdout.trim()); } catch (_) {}
-    try { if (setRes.stdout.trim()) state.settings = Object.assign(state.settings, JSON.parse(setRes.stdout.trim())); } catch (_) {}
-    try {
-      if (profRes.stdout.trim()) {
-        const parsed = JSON.parse(profRes.stdout.trim());
-        if (Array.isArray(parsed)) state.profiles = parsed;
-        else if (parsed && Array.isArray(parsed.profiles)) {
-          state.profiles = parsed.profiles;
-          state.activeProfileId = parsed.activeId || null;
-        }
-      }
-    } catch (_) {}
-
-    let migratedAny = false;
-    state.profiles.forEach((p) => {
-      if (p && p.config && migrateVlessConfig(p.config)) {
-        migratedAny = true;
-      }
-    });
-    if (migratedAny && hasKsu) {
-      const payload = JSON.stringify({ activeId: state.activeProfileId, profiles: state.profiles });
-      await ksuExec(`sh ${CTL} save-profiles-b64 '${toBase64(payload)}'`);
-      const activeProf = state.profiles.find((p) => p.id === state.activeProfileId);
-      if (activeProf && activeProf.config) {
-        const cfgB64 = toBase64(JSON.stringify(activeProf.config));
-        await ksuExec(`sh ${CTL} save-profile-cfg-b64 '${activeProf.id}' '${cfgB64}'`);
-        const applyRes = await ksuExec(`sh ${CTL} save-config-b64 '${cfgB64}'`);
-        if (applyRes.errno === 0) {
-          const st2 = await ksuExec(`sh ${CTL} status`);
-          try { state.runtime = JSON.parse(st2.stdout.trim()); } catch (_) {}
-          showToast('Upgraded active profile DNS & routing');
-        }
-      }
-    }
-
-    state.bypassUids = new Set((bypRes.stdout || '').split(/\s+/).map((x) => x.trim()).filter(Boolean));
-    try {
-      if (histRes.stdout.trim()) {
-        const h = JSON.parse(histRes.stdout.trim());
-        if (Array.isArray(h)) state.speedHistory = h.slice(0, 10);
-      }
-    } catch (_) {}
-    try {
-      if (spdRes.stdout.trim()) {
-        const spd = JSON.parse(spdRes.stdout.trim());
-        applySpeedtestData(spd, true);
-      }
-    } catch (_) {}
-    renderDashboard();
-    renderSettings();
-    renderProfiles();
-    renderSpeedHistory();
-    loadStats();
   }
 
-  async function saveSettings() {
+  async function saveSettings(skipSync) {
     renderDashboard();
     renderSettings();
     if (!hasKsu) return showToast('Settings saved');
-    await ksuExec(`sh ${CTL} save-settings-b64 '${toBase64(JSON.stringify(state.settings))}'`);
-    await loadAll();
-    showToast('Settings applied');
+    const suffix = skipSync ? ' skip-sync' : '';
+    const res = await ksuExec(`sh ${CTL} save-settings-b64 '${toBase64(JSON.stringify(state.settings))}'${suffix}`);
+    if (res.errno === 0 && res.stdout) {
+      try {
+        const rt = JSON.parse(res.stdout.trim());
+        if (rt && typeof rt.active === 'boolean') state.runtime = rt;
+      } catch (_) {}
+      renderDashboard();
+    }
+    showToast(skipSync ? 'Saved' : 'Settings applied');
   }
 
   async function persistProfiles() {
@@ -652,7 +704,12 @@
         showToast('Config error: ' + (res.stdout || res.stderr));
         return;
       }
-      await loadAll();
+      try {
+        const d = JSON.parse((res.stdout || '').trim());
+        if (d && d.runtime) state.runtime = d.runtime;
+      } catch (_) {}
+      renderDashboard();
+      loadStats();
     } else {
       state.runtime.config_ready = true;
       renderDashboard();
@@ -717,7 +774,7 @@
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark' ||
       (!document.documentElement.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
     state.settings.theme = isDark ? 'light' : 'dark';
-    saveSettings();
+    saveSettings(true);
   });
 
   $('master-switch').addEventListener('click', async () => {
@@ -893,11 +950,7 @@
     const res = await ksuExec(`sh ${CTL} stats`);
     try {
       const d = JSON.parse((res.stdout || '').trim());
-      if (!d.ok) return;
-      $('stat-uptime').textContent = d.xray_pid ? formatDuration(d.uptime_sec) : 'Stopped';
-      $('stat-ram').textContent = d.rss_kb ? (Number(d.rss_kb) / 1024).toFixed(1) + ' MB' : '--';
-      $('stat-sockets').textContent = d.xray_pid ? String(d.sockets || 0) : '0';
-      $('stat-traffic').textContent = formatBytes(d.tproxy_bytes || 0);
+      renderStatsObj(d);
     } catch (_) {}
   }
 
@@ -1062,25 +1115,25 @@
 
   $('set-autoboot').addEventListener('click', () => {
     state.settings.auto_boot = !state.settings.auto_boot;
-    saveSettings();
+    saveSettings(true);
   });
 
   $('set-hotspot').addEventListener('click', () => {
     state.settings.hotspot_proxy = !state.settings.hotspot_proxy;
-    saveSettings();
+    saveSettings(false);
   });
 
   $('set-healthcheck').addEventListener('click', () => {
     state.settings.health_check = state.settings.health_check === false;
-    saveSettings();
+    saveSettings(true);
   });
 
   document.querySelectorAll('.ipv6-btn').forEach((b) => {
-    b.addEventListener('click', () => { state.settings.ipv6_mode = b.dataset.ipv6; saveSettings(); });
+    b.addEventListener('click', () => { state.settings.ipv6_mode = b.dataset.ipv6; saveSettings(false); });
   });
 
   document.querySelectorAll('.dns-btn').forEach((b) => {
-    b.addEventListener('click', () => { state.settings.dns_mode = b.dataset.dns; saveSettings(); });
+    b.addEventListener('click', () => { state.settings.dns_mode = b.dataset.dns; saveSettings(false); });
   });
 
   $('btn-save-ping-url').addEventListener('click', () => {
@@ -1090,7 +1143,7 @@
       return;
     }
     state.settings.ping_url = val;
-    saveSettings();
+    saveSettings(true);
   });
 
   $('btn-copy-qs').addEventListener('click', () => {
@@ -1368,7 +1421,7 @@
     }
 
     if (hasKsu) {
-      await ksuExec(`sh ${CTL} save-settings-b64 '${toBase64(JSON.stringify(state.settings))}'`);
+      await ksuExec(`sh ${CTL} save-settings-b64 '${toBase64(JSON.stringify(state.settings))}' skip-sync`);
       const bypContent = Array.from(state.bypassUids).join('\n') + '\n';
       await ksuExec(`sh ${CTL} save-bypass-b64 '${toBase64(bypContent)}'`);
       await persistProfiles();

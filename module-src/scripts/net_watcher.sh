@@ -102,10 +102,19 @@ sync_state() {
   if [ "$SHOULD_PROXY" = "true" ]; then
     NOW_DNS=$(date '+%s' 2>/dev/null || echo 0)
     OLD_DNS=$(cat "$RUNTIME_DNS_FILE" 2>/dev/null)
-    if [ "$FORCE_DNS" = "1" ] || [ -z "$OLD_DNS" ] || [ "$IFACE" != "$LAST_DNS_IFACE" ] || [ $((NOW_DNS - LAST_DNS_CHECK_TS)) -ge 60 ]; then
+    RUN_DNS_CHECK=0
+    if [ "$FORCE_DNS" = "1" ] || [ -z "$OLD_DNS" ]; then
+      RUN_DNS_CHECK=1
+    elif [ "${IS_ONCE:-0}" = "1" ]; then
+      SAVED_IFACE=$(json_get "$RUNTIME_FILE" "iface" "")
+      [ "$IFACE" != "$SAVED_IFACE" ] && RUN_DNS_CHECK=1
+    elif [ "$IFACE" != "$LAST_DNS_IFACE" ] || [ $((NOW_DNS - LAST_DNS_CHECK_TS)) -ge 60 ]; then
+      RUN_DNS_CHECK=1
+    fi
+    if [ "$RUN_DNS_CHECK" = "1" ]; then
       LAST_DNS_IFACE="$IFACE"
       LAST_DNS_CHECK_TS="$NOW_DNS"
-      CUR_DNS=$(get_carrier_dns)
+      CUR_DNS=$(get_carrier_dns "$IFACE")
       if [ -n "$CUR_DNS" ] && [ "$CUR_DNS" != "$OLD_DNS" ] && [ "$CUR_DNS" != "$LAST_DNS_ATTEMPT" ]; then
         LAST_DNS_ATTEMPT="$CUR_DNS"
         log_msg "Carrier DNS updated (${OLD_DNS:-none} -> $CUR_DNS); reloading Xray"
@@ -139,7 +148,12 @@ sync_state() {
 }
 
 if [ "$1" = "--once" ]; then
-  sync_state 1
+  IS_ONCE=1
+  if [ "$2" = "--force-dns" ]; then
+    sync_state 1
+  else
+    sync_state 0
+  fi
   exit 0
 fi
 
