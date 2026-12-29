@@ -142,58 +142,88 @@ jobs:
             git push origin "HEAD:${GITHUB_REF_NAME}" || echo "::warning::Could not push module.prop bump (branch may be protected); git tag still tracks ${{ steps.ver.outputs.tag }}"
           fi
 
-      - name: Download ARM64 Xray-core & static cURL
+      - name: Download ARM64 & x86_64 Xray-core & static cURL
         shell: bash
         run: |
-          mkdir -p module-bins
-          if [ ! -f module-bins/xray ] || [ ! -f module-bins/geoip.dat ] || [ ! -f module-bins/geosite.dat ]; then
-            XRAY_URL=$(curl -fsSL https://api.github.com/repos/XTLS/Xray-core/releases/latest \
-              | python3 -c "import sys,json; d=json.load(sys.stdin); print(next(a['browser_download_url'] for a in d['assets'] if a['name'] == 'Xray-android-arm64-v8a.zip'))")
-            echo "Downloading $XRAY_URL"
-            curl -fsSL -o /tmp/xray.zip "$XRAY_URL"
-            unzip -oq /tmp/xray.zip xray geoip.dat geosite.dat -d module-bins/
-            rm -f /tmp/xray.zip
-          fi
-          if [ ! -f module-bins/curl ]; then
-            CURL_URL=$(curl -fsSL https://api.github.com/repos/stunnel/static-curl/releases/latest \
-              | python3 -c "import sys,json; d=json.load(sys.stdin); print(next(a['browser_download_url'] for a in d['assets'] if 'curl-linux-aarch64-musl-' in a['name'] and a['name'].endswith('.tar.xz')))")
-            echo "Downloading $CURL_URL"
-            curl -fsSL -o /tmp/curl.tar.xz "$CURL_URL"
-            tar -xJf /tmp/curl.tar.xz -C /tmp curl
-            mv /tmp/curl module-bins/curl
-            rm -f /tmp/curl.tar.xz
-          fi
-          ls -lh module-bins/
+          set -euo pipefail
+          mkdir -p module-bins-arm64 module-bins-x86_64
 
-      - name: Package & verify flashable KernelSU ZIP
+          XRAY_RELEASE_JSON=$(curl -fsSL https://api.github.com/repos/XTLS/Xray-core/releases/latest)
+          CURL_RELEASE_JSON=$(curl -fsSL https://api.github.com/repos/stunnel/static-curl/releases/latest)
+
+          download_arch_bins() {
+            local ARCH_KEY="$1"
+            local XRAY_ASSET="$2"
+            local CURL_NEEDLE="$3"
+            local DEST="module-bins-${ARCH_KEY}"
+
+            local XRAY_URL
+            XRAY_URL=$(printf '%s' "$XRAY_RELEASE_JSON" | python3 -c "import sys,json; asset=sys.argv[1]; d=json.load(sys.stdin); print(next(a['browser_download_url'] for a in d['assets'] if a['name'] == asset))" "$XRAY_ASSET")
+            echo "Downloading [$ARCH_KEY] $XRAY_URL"
+            curl -fsSL -o "/tmp/xray-${ARCH_KEY}.zip" "$XRAY_URL"
+            unzip -oq "/tmp/xray-${ARCH_KEY}.zip" xray geoip.dat geosite.dat -d "$DEST/"
+            rm -f "/tmp/xray-${ARCH_KEY}.zip"
+
+            local CURL_URL
+            CURL_URL=$(printf '%s' "$CURL_RELEASE_JSON" | python3 -c "import sys,json; needle=sys.argv[1]; d=json.load(sys.stdin); print(next(a['browser_download_url'] for a in d['assets'] if needle in a['name'] and a['name'].endswith('.tar.xz')))" "$CURL_NEEDLE")
+            echo "Downloading [$ARCH_KEY] $CURL_URL"
+            curl -fsSL -o "/tmp/curl-${ARCH_KEY}.tar.xz" "$CURL_URL"
+            tar -xJf "/tmp/curl-${ARCH_KEY}.tar.xz" -C /tmp curl
+            mv /tmp/curl "$DEST/curl"
+            rm -f "/tmp/curl-${ARCH_KEY}.tar.xz"
+          }
+
+          download_arch_bins "arm64" "Xray-android-arm64-v8a.zip" "curl-linux-aarch64-musl-"
+          download_arch_bins "x86_64" "Xray-android-amd64.zip" "curl-linux-x86_64-musl-"
+
+          ls -lh module-bins-arm64/ module-bins-x86_64/
+
+      - name: Package & verify ARM64 and x86_64 KernelSU ZIPs
         id: pkg
         shell: bash
         run: |
-          ZIP_NAME="NETMODsu-KSU-${{ steps.ver.outputs.tag }}.zip"
-          rm -rf stage dist-release
-          mkdir -p stage/bin dist-release
+          set -euo pipefail
+          TAG="${{ steps.ver.outputs.tag }}"
+          rm -rf dist-release
+          mkdir -p dist-release
 
-          cp -a module-src/. stage/
-          cp -a module-bins/. stage/bin/
+          build_variant_zip() {
+            local VARIANT="$1"
+            local ZIP_NAME="NETMODsu-KSU-${TAG}-${VARIANT}.zip"
+            local STAGE_DIR="stage-${VARIANT}"
+            rm -rf "$STAGE_DIR"
+            mkdir -p "$STAGE_DIR/bin"
 
-          find stage -type d -exec chmod 0755 {} +
-          find stage -type f -exec chmod 0644 {} +
-          chmod 0755 \
-            stage/customize.sh \
-            stage/service.sh \
-            stage/uninstall.sh \
-            stage/META-INF/com/google/android/update-binary \
-            stage/scripts/*.sh \
-            stage/bin/xray \
-            stage/bin/curl
+            cp -a module-src/. "$STAGE_DIR/"
+            cp -a "module-bins-${VARIANT}/." "$STAGE_DIR/bin/"
+            printf '%s\n' "$VARIANT" > "$STAGE_DIR/variant"
 
-          (cd stage && zip -r9 -D "../dist-release/$ZIP_NAME" . -x '*.DS_Store' '__MACOSX/*')
-          (cd dist-release && sha256sum "$ZIP_NAME" > "${ZIP_NAME}.sha256")
-          unzip -tq "dist-release/$ZIP_NAME"
+            if [ "$VARIANT" = "x86_64" ]; then
+              # PC build defaults to Always On and updates staged description only
+              if [ -f "$STAGE_DIR/config/default_settings.json" ]; then
+                sed -i 's/"mobile_only"/"always"/g' "$STAGE_DIR/config/default_settings.json"
+              fi
+              sed -i 's/^description=.*/description=Auto-boot VLESS (Xray-core) TPROXY for x86_64 PC\/LineageOS with KernelSU WebUI, Always-On routing, speedtest, and per-app bypass./' "$STAGE_DIR/module.prop"
+            fi
 
-          python3 - "dist-release/$ZIP_NAME" << 'PY'
+            find "$STAGE_DIR" -type d -exec chmod 0755 {} +
+            find "$STAGE_DIR" -type f -exec chmod 0644 {} +
+            chmod 0755 \
+              "$STAGE_DIR/customize.sh" \
+              "$STAGE_DIR/service.sh" \
+              "$STAGE_DIR/uninstall.sh" \
+              "$STAGE_DIR/META-INF/com/google/android/update-binary" \
+              "$STAGE_DIR/scripts/"*.sh \
+              "$STAGE_DIR/bin/xray" \
+              "$STAGE_DIR/bin/curl"
+
+            (cd "$STAGE_DIR" && zip -r9 -D "../dist-release/$ZIP_NAME" . -x '*.DS_Store' '__MACOSX/*')
+            (cd dist-release && sha256sum "$ZIP_NAME" > "${ZIP_NAME}.sha256")
+            unzip -tq "dist-release/$ZIP_NAME"
+
+            python3 - "dist-release/$ZIP_NAME" "$VARIANT" << 'PY'
           import os, sys, zipfile
-          path = sys.argv[1]
+          path, expected_variant = sys.argv[1], sys.argv[2]
           size = os.path.getsize(path)
           with open(path, 'rb') as f:
               head = f.read(4)
@@ -212,6 +242,7 @@ jobs:
                   'module.prop',
                   'customize.sh',
                   'service.sh',
+                  'variant',
                   'META-INF/com/google/android/update-binary',
                   'bin/xray',
                   'bin/curl',
@@ -220,14 +251,24 @@ jobs:
               missing = sorted(required - names)
               if missing:
                   sys.exit(f'Missing required module files in ZIP: {missing}')
-              print(f'Verified ZIP OK: {size} bytes, {len(names)} files, EOCD at EOF-22')
+              got_variant = z.read('variant').decode('utf-8').strip()
+              if got_variant != expected_variant:
+                  sys.exit(f'Variant mismatch in {path}: expected {expected_variant}, got {got_variant}')
+              print(f'Verified {path} OK: {size} bytes, {len(names)} files, variant={got_variant}')
           PY
+          }
 
-          ZIP_SIZE=$(wc -c < "dist-release/$ZIP_NAME" | tr -d '[:space:]')
-          ZIP_SHA=$(awk '{print $1}' "dist-release/${ZIP_NAME}.sha256")
-          echo "zip_name=$ZIP_NAME" >> "$GITHUB_OUTPUT"
-          echo "zip_size=$ZIP_SIZE" >> "$GITHUB_OUTPUT"
-          echo "zip_sha256=$ZIP_SHA" >> "$GITHUB_OUTPUT"
+          build_variant_zip "arm64"
+          build_variant_zip "x86_64"
+
+          ARM_ZIP="NETMODsu-KSU-${TAG}-arm64.zip"
+          X86_ZIP="NETMODsu-KSU-${TAG}-x86_64.zip"
+          echo "arm64_zip=$ARM_ZIP" >> "$GITHUB_OUTPUT"
+          echo "arm64_size=$(wc -c < "dist-release/$ARM_ZIP" | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          echo "arm64_sha256=$(awk '{print $1}' "dist-release/${ARM_ZIP}.sha256")" >> "$GITHUB_OUTPUT"
+          echo "x86_zip=$X86_ZIP" >> "$GITHUB_OUTPUT"
+          echo "x86_size=$(wc -c < "dist-release/$X86_ZIP" | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          echo "x86_sha256=$(awk '{print $1}' "dist-release/${X86_ZIP}.sha256")" >> "$GITHUB_OUTPUT"
           ls -lh dist-release/
 
       - name: Publish GitHub Pre-Release
@@ -240,8 +281,10 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}.zip
-            dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}.zip.sha256
+            dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}-arm64.zip
+            dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}-arm64.zip.sha256
+            dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}-x86_64.zip
+            dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}-x86_64.zip.sha256
 
       - name: Write release summary
         shell: bash
@@ -250,7 +293,7 @@ jobs:
             echo "### NETMODsu Release Summary"
             echo "- **Previous version:** \`${{ steps.ver.outputs.base_ver }}\`"
             echo "- **Published pre-release:** \`${{ steps.ver.outputs.tag }}\` (\`versionCode=${{ steps.ver.outputs.ver_code }}\`)"
-            echo "- **Archive:** \`${{ steps.pkg.outputs.zip_name }}\` (\`${{ steps.pkg.outputs.zip_size }}\` bytes)"
-            echo "- **SHA-256:** \`${{ steps.pkg.outputs.zip_sha256 }}\`"
+            echo "- **ARM64 (Phone):** \`${{ steps.pkg.outputs.arm64_zip }}\` (\`${{ steps.pkg.outputs.arm64_size }}\` bytes) — SHA-256: \`${{ steps.pkg.outputs.arm64_sha256 }}\`"
+            echo "- **x86_64 (PC / LineageOS):** \`${{ steps.pkg.outputs.x86_zip }}\` (\`${{ steps.pkg.outputs.x86_size }}\` bytes) — SHA-256: \`${{ steps.pkg.outputs.x86_sha256 }}\`"
             echo "- **Next suggested version:** \`${{ steps.ver.outputs.next_suggested }}\`"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -147,7 +147,18 @@ stop_watcher() {
 
 emit_fast_status() {
   if [ -s "$RUNTIME_FILE" ]; then
-    cat "$RUNTIME_FILE"
+    RT_JSON=$(tr -d '\r\n' < "$RUNTIME_FILE" 2>/dev/null)
+    case "$RT_JSON" in
+      *'"variant"'*)
+        printf '%s\n' "$RT_JSON"
+        ;;
+      *'}')
+        printf '%s,"variant":"%s"}\n' "${RT_JSON%\}}" "$TARGET_VARIANT"
+        ;;
+      *)
+        printf '%s\n' "$RT_JSON"
+        ;;
+    esac
   else
     EN_BOOL="true"
     [ "$(get_enabled_state)" = "0" ] && EN_BOOL="false"
@@ -155,8 +166,10 @@ emit_fast_status() {
     is_proc_running "$XRAY_PID" "xray" && XR="true"
     CF="false"
     [ -s "$CONFIG_FILE" ] && ! grep -q "YOUR_UUID_HERE" "$CONFIG_FILE" 2>/dev/null && CF="true"
-    printf '{"active":false,"enabled":%s,"mode":"%s","network":"none","iface":"none","xray_running":%s,"config_ready":%s}\n' \
-      "$EN_BOOL" "$(json_get "$SETTINGS_FILE" "mode" "mobile_only")" "$XR" "$CF"
+    DEF_MODE="mobile_only"
+    [ "$TARGET_VARIANT" = "x86_64" ] && DEF_MODE="always"
+    printf '{"active":false,"enabled":%s,"mode":"%s","network":"none","iface":"none","xray_running":%s,"config_ready":%s,"variant":"%s"}\n' \
+      "$EN_BOOL" "$(json_get "$SETTINGS_FILE" "mode" "$DEF_MODE")" "$XR" "$CF" "$TARGET_VARIANT"
   fi
 }
 

@@ -178,7 +178,7 @@
       log: { access: 'none', error: DATA_DIR + '/xray.log', loglevel: 'warning' },
       policy: {
         levels: {
-          '0': { handshake: 8, connIdle: 120, uplinkOnly: 2, downlinkOnly: 5 }
+          '0': defaultPolicyLevel()
         }
       },
       dns: {
@@ -358,7 +358,7 @@
     if (!cfg.policy) {
       cfg.policy = {
         levels: {
-          '0': { handshake: 8, connIdle: 120, uplinkOnly: 2, downlinkOnly: 5 }
+          '0': defaultPolicyLevel()
         }
       };
       changed = true;
@@ -369,7 +369,7 @@
 
   // State
   const state = {
-    runtime: { active: false, enabled: true, mode: 'mobile_only', network: 'mobile', iface: 'rmnet_data0', xray_running: false, config_ready: false },
+    runtime: { active: false, enabled: true, mode: 'mobile_only', network: 'mobile', iface: 'rmnet_data0', xray_running: false, config_ready: false, variant: 'arm64' },
     settings: { mode: 'mobile_only', auto_boot: true, ipv6_mode: 'block', dns_mode: 'proxy', ping_url: 'https://cp.cloudflare.com/generate_204', hotspot_proxy: false, health_check: true, theme: 'auto' },
     profiles: [],
     activeProfileId: null,
@@ -401,8 +401,17 @@
     }
   }
 
+  const isPcBuild = () => !!(state.runtime && state.runtime.variant === 'x86_64');
+
+  function defaultPolicyLevel() {
+    return isPcBuild()
+      ? { handshake: 10, connIdle: 300, uplinkOnly: 5, downlinkOnly: 10 }
+      : { handshake: 8, connIdle: 120, uplinkOnly: 2, downlinkOnly: 5 };
+  }
+
   function renderDashboard() {
     const rt = state.runtime;
+    const pc = isPcBuild();
     const hero = $('hero-card');
     const sw = $('master-switch');
     sw.setAttribute('aria-checked', rt.enabled ? 'true' : 'false');
@@ -415,9 +424,9 @@
       hero.classList.add('is-active');
       $('hero-title').textContent = 'Protected';
       $('hero-subtitle').textContent = 'VLESS TPROXY active on ' + rt.iface;
-    } else if (rt.enabled && rt.mode === 'mobile_only' && rt.network === 'wifi') {
+    } else if (!pc && rt.enabled && rt.mode === 'mobile_only' && (rt.network === 'wifi' || rt.network === 'ethernet')) {
       hero.classList.add('is-bypass');
-      $('hero-title').textContent = 'Wi-Fi Bypassed';
+      $('hero-title').textContent = rt.network === 'ethernet' ? 'LAN Bypassed' : 'Wi-Fi Bypassed';
       $('hero-subtitle').textContent = 'Waiting for Mobile Data to auto-connect';
     } else if (!rt.enabled) {
       $('hero-title').textContent = 'Paused';
@@ -427,12 +436,15 @@
       $('hero-subtitle').textContent = 'Network: ' + rt.network + ' (' + rt.iface + ')';
     }
 
-    const netNames = { mobile: 'Mobile Data', wifi: 'Wi-Fi', none: 'Offline', other: 'Other' };
+    const netNames = { mobile: 'Mobile Data', wifi: 'Wi-Fi', ethernet: 'Ethernet', none: 'Offline', other: 'Other' };
     $('metric-network').textContent = (netNames[rt.network] || rt.network) + (rt.iface && rt.iface !== 'none' ? ' · ' + rt.iface : '');
 
     const activeProf = state.profiles.find((p) => p.id === state.activeProfileId);
     $('metric-node').textContent = activeProf ? activeProf.name : (rt.config_ready ? 'Custom Config' : 'None');
     $('unconfigured-card').classList.toggle('hidden', !!rt.config_ready);
+
+    const modeCard = $('routing-mode-card');
+    if (modeCard) modeCard.classList.toggle('hidden', pc);
 
     $('mode-mobile').classList.toggle('active', state.settings.mode === 'mobile_only');
     $('mode-always').classList.toggle('active', state.settings.mode === 'always');
@@ -606,6 +618,7 @@
 
       try { if (parts.runtime) state.runtime = JSON.parse(parts.runtime); } catch (_) {}
       try { if (parts.settings) state.settings = Object.assign(state.settings, JSON.parse(parts.settings)); } catch (_) {}
+      if (isPcBuild()) state.settings.mode = 'always';
       try {
         if (parts.profiles) {
           const parsed = JSON.parse(parts.profiles);

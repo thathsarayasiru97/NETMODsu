@@ -4,13 +4,33 @@ SKIPUNZIP=0
 DATA_DIR="/data/adb/netmodsu"
 MOD_VER=$(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | cut -d= -f2)
 
+TARGET_VARIANT="arm64"
+if [ -f "$MODPATH/variant" ]; then
+  _V=$(tr -d '[:space:]' < "$MODPATH/variant" 2>/dev/null)
+  [ "$_V" = "x86_64" ] && TARGET_VARIANT="x86_64"
+fi
+
 ui_print "****************************************"
 ui_print "  NETMODsu for KernelSU (${MOD_VER:-v1.0.0})"
-ui_print "  Auto-boot VLESS · Mobile-Only · WebUI "
+if [ "$TARGET_VARIANT" = "x86_64" ]; then
+  ui_print "  Auto-boot VLESS · x86_64 PC · WebUI   "
+else
+  ui_print "  Auto-boot VLESS · Mobile-Only · WebUI "
+fi
 ui_print "****************************************"
 
-if [ "$ARCH" != "arm64" ]; then
-  abort "! NETMODsu requires ARM64 (aarch64) architecture. Detected: $ARCH"
+if [ "$TARGET_VARIANT" = "x86_64" ]; then
+  if [ "$ARCH" != "x64" ] && [ "$ARCH" != "x86_64" ]; then
+    abort "! This ZIP is for x86_64 (PC/LineageOS-x86_64). Detected: $ARCH (use the arm64 ZIP)."
+  fi
+  # Non-fatal check for TPROXY/policy routing support in PC Linux kernels
+  if ! iptables -t mangle -L PREROUTING >/dev/null 2>&1; then
+    ui_print "! Warning: iptables mangle table unavailable; verify TPROXY kernel support."
+  fi
+else
+  if [ "$ARCH" != "arm64" ]; then
+    abort "! This ZIP is for ARM64 (aarch64). Detected: $ARCH (use the x86_64 ZIP for PC builds)."
+  fi
 fi
 
 ui_print "- Preparing persistent config directory..."
@@ -35,11 +55,18 @@ fi
 if [ ! -f "$DATA_DIR/settings.json" ]; then
   if [ -f "$MODPATH/config/default_settings.json" ]; then
     cp -f "$MODPATH/config/default_settings.json" "$DATA_DIR/settings.json"
+  elif [ "$TARGET_VARIANT" = "x86_64" ]; then
+    cat << 'EOF' > "$DATA_DIR/settings.json"
+{"mode":"always","auto_boot":true,"ipv6_mode":"block","dns_mode":"proxy","ping_url":"https://cp.cloudflare.com/generate_204","hotspot_proxy":false,"health_check":true,"theme":"auto"}
+EOF
   else
     cat << 'EOF' > "$DATA_DIR/settings.json"
-{"mode":"mobile_only","auto_boot":true,"ipv6_mode":"block","dns_mode":"proxy","ping_url":"https://cp.cloudflare.com/generate_204","hotspot_proxy":false,"theme":"auto"}
+{"mode":"mobile_only","auto_boot":true,"ipv6_mode":"block","dns_mode":"proxy","ping_url":"https://cp.cloudflare.com/generate_204","hotspot_proxy":false,"health_check":true,"theme":"auto"}
 EOF
   fi
+elif [ "$TARGET_VARIANT" = "x86_64" ] && grep -q '"mobile_only"' "$DATA_DIR/settings.json" 2>/dev/null; then
+  sed -i 's/"mobile_only"/"always"/g' "$DATA_DIR/settings.json"
+  ui_print "- Switched routing mode to Always On for PC build"
 fi
 
 if [ ! -f "$DATA_DIR/state" ]; then

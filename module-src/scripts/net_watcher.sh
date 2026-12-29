@@ -12,6 +12,11 @@ LAST_HEAL_TS=0
 HEALTH_FAILS=0
 HEALTH_INTERVAL=90
 HEAL_COOLDOWN=120
+XRAY_LOG_MAX_BYTES=524288
+if [ "$TARGET_VARIANT" = "x86_64" ]; then
+  HEALTH_INTERVAL=60
+  XRAY_LOG_MAX_BYTES=2097152
+fi
 
 write_runtime() {
   ACTIVE="$1"
@@ -22,14 +27,14 @@ write_runtime() {
   XRAY_UP="$6"
   CFG_OK="$7"
   TS="$(date '+%s' 2>/dev/null || echo 0)"
-  printf '{"active":%s,"enabled":%s,"mode":"%s","network":"%s","iface":"%s","xray_running":%s,"config_ready":%s,"updated_at":%s}\n' \
-    "$ACTIVE" "$ENABLED" "$MODE" "$NET_TYPE" "$IFACE" "$XRAY_UP" "$CFG_OK" "$TS" > "$RUNTIME_FILE.tmp" && mv "$RUNTIME_FILE.tmp" "$RUNTIME_FILE"
+  printf '{"active":%s,"enabled":%s,"mode":"%s","network":"%s","iface":"%s","xray_running":%s,"config_ready":%s,"variant":"%s","updated_at":%s}\n' \
+    "$ACTIVE" "$ENABLED" "$MODE" "$NET_TYPE" "$IFACE" "$XRAY_UP" "$CFG_OK" "$TARGET_VARIANT" "$TS" > "$RUNTIME_FILE.tmp" && mv "$RUNTIME_FILE.tmp" "$RUNTIME_FILE"
 }
 
 trim_xray_log_if_large() {
   [ -f "$XRAY_LOG" ] || return 0
   XLOG_BYTES=$(wc -c < "$XRAY_LOG" 2>/dev/null | tr -d '[:space:]')
-  if [ "${XLOG_BYTES:-0}" -gt 524288 ]; then
+  if [ "${XLOG_BYTES:-0}" -gt "$XRAY_LOG_MAX_BYTES" ]; then
     tail -n 150 "$XRAY_LOG" > "$XRAY_LOG.tmp" && mv "$XRAY_LOG.tmp" "$XRAY_LOG"
     log_msg "Trimmed oversized xray.log (${XLOG_BYTES} bytes)"
   fi
@@ -70,7 +75,11 @@ run_health_check() {
 sync_state() {
   FORCE_DNS="${1:-0}"
   ENABLED=$(get_enabled_state)
-  MODE=$(json_get "$SETTINGS_FILE" "mode" "mobile_only")
+  if [ "$TARGET_VARIANT" = "x86_64" ]; then
+    MODE="always"
+  else
+    MODE=$(json_get "$SETTINGS_FILE" "mode" "mobile_only")
+  fi
   NET_INFO=$(get_network_info)
   NET_TYPE=$(printf '%s' "$NET_INFO" | awk '{print $1}')
   IFACE=$(printf '%s' "$NET_INFO" | awk '{print $2}')

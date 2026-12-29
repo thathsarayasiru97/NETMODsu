@@ -27,6 +27,12 @@ XRAY_BIN="$MODDIR/bin/xray"
 CURL_BIN="$MODDIR/bin/curl"
 export XRAY_LOCATION_ASSET="$MODDIR/bin"
 
+TARGET_VARIANT="arm64"
+if [ -f "$MODDIR/variant" ]; then
+  _MOD_VARIANT=$(tr -d '[:space:]' < "$MODDIR/variant" 2>/dev/null)
+  [ "$_MOD_VARIANT" = "x86_64" ] && TARGET_VARIANT="x86_64"
+fi
+
 mkdir -p "$DATA_DIR" "$PROFILES_DIR"
 
 log_msg() {
@@ -171,8 +177,11 @@ get_network_info() {
   fi
   IFACE=$(printf '%s\n' "$ROUTE_OUT" | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
   case "$IFACE" in
-    wlan*|eth*)
+    wlan*)
       NET_TYPE="wifi"
+      ;;
+    eth*|enp*|eno*|ens*)
+      NET_TYPE="ethernet"
       ;;
     rmnet*|ccmni*|wwan*|v4-rmnet*|pdp*|usb*|rndis*)
       NET_TYPE="mobile"
@@ -363,7 +372,12 @@ build_runtime_config() {
   #    verifyPeerCertByName nor pinnedPeerCertSha256 is set, inject
   #    verifyPeerCertByName: "<sni>,<host>" so SNI-spoofed TikTok/CDN profiles verify cleanly
   #    without disabling TLS certificate checks.
-  awk -v inject="$INJECT" -v host="$SERVER_HOST" -v sni="$SERVER_SNI" -v host_is_ip="$HOST_IS_IP" '
+  POLICY_JSON='{"policy":{"levels":{"0":{"handshake":8,"connIdle":120,"uplinkOnly":2,"downlinkOnly":5}}},'
+  if [ "$TARGET_VARIANT" = "x86_64" ]; then
+    POLICY_JSON='{"policy":{"levels":{"0":{"handshake":10,"connIdle":300,"uplinkOnly":5,"downlinkOnly":10}}},'
+  fi
+
+  awk -v inject="$INJECT" -v host="$SERVER_HOST" -v sni="$SERVER_SNI" -v host_is_ip="$HOST_IS_IP" -v policy_json="$POLICY_JSON" '
     {
       gsub(/\r/, "")
       s = s $0 "\n"
@@ -450,10 +464,10 @@ build_runtime_config() {
         }
       }
 
-      # Inject mobile-friendly idle/handshake timeouts if no policy block is present
-      # (frees stale UDP:443 / QUIC sockets faster to save FDs, RAM, and battery without choking throughput)
+      # Inject variant-tuned idle/handshake timeouts if no policy block is present
+      # (ARM64: tighter timeouts to save phone battery; x86_64 PC: longer keepalive for desktop apps)
       if (index(out, "\"policy\"") == 0) {
-        sub(/^[ \t\n]*\{/, "{\"policy\":{\"levels\":{\"0\":{\"handshake\":8,\"connIdle\":120,\"uplinkOnly\":2,\"downlinkOnly\":5}}},", out)
+        sub(/^[ \t\n]*\{/, policy_json, out)
       }
 
       printf "%s", out
