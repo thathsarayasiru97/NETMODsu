@@ -19,6 +19,7 @@ interface ModuleInfo {
   id: string;
   name: string;
   version: string;
+  nextVersion: string;
   arch: string;
   xrayVersion: string;
   curlVersion: string;
@@ -189,8 +190,8 @@ export default function App() {
         <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-slate-200 dark:border-slate-800 pb-7">
           <div className="space-y-2 max-w-2xl">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              KernelSU ARM64 Module · Xray-core {moduleInfo?.xrayVersion || 'v26.12.22'} · Static cURL{' '}
-              {moduleInfo?.curlVersion || '8.24.0'}
+              KernelSU ARM64 Module · Current {moduleInfo?.version || 'v1.0.3'} · Next release{' '}
+              {moduleInfo?.nextVersion || 'v1.0.4'} · Xray-core {moduleInfo?.xrayVersion || 'v26.12.22'}
             </p>
             <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-balance">
               Flashable VLESS Auto-Boot Module &amp; Material 3 WebUI

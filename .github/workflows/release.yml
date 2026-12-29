@@ -1,13 +1,20 @@
 name: Build & Publish NETMODsu Pre-Release
 
 on:
+  push:
+    branches:
+      - main
+      - master
+    paths-ignore:
+      - 'README.md'
+      - '.gitignore'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag (e.g. v1.0.3)'
-        required: true
+        description: 'Version tag (leave "auto" for next patch bump, or enter e.g. v1.0.4)'
+        required: false
         type: string
-        default: 'v1.0.3'
+        default: 'auto'
       prerelease:
         description: 'Publish as pre-release (not latest)'
         required: true
@@ -17,32 +24,96 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: netmodsu-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
+    if: ${{ github.event_name == 'workflow_dispatch' || (!contains(github.event.head_commit.message, '[skip ci]') && github.actor != 'github-actions[bot]') }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Validate & normalize version
+      - name: Resolve & increment version
         id: ver
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VER: ${{ inputs.version }}
+          INPUT_PRE: ${{ inputs.prerelease }}
         run: |
-          RAW="${{ inputs.version }}"
-          RAW="${RAW//[[:space:]]/}"
-          if [[ ! "$RAW" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[A-Za-z0-9.]+)?$ ]]; then
-            echo "::error::Invalid version '$RAW'. Expected format like v1.0.3 or 1.0.3"
-            exit 1
+          git fetch --tags --force
+
+          read -r TAG VER_CODE NEXT_SUGGESTED BASE_VER < <(python3 - << 'PY'
+          import os, re, subprocess, sys
+
+          def parse_ver(s):
+              m = re.match(r'^v?(\d+)\.(\d+)\.(\d+)(-[A-Za-z0-9.]+)?$', (s or '').strip())
+              if not m:
+                  return None
+              return (int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4) or '')
+
+          # 1. Read highest version from git tags and module.prop
+          candidates = [(0, 0, 0, '')]
+
+          tags_out = subprocess.check_output(['git', 'tag', '-l', 'v*'], text=True).splitlines()
+          existing_tags = set(t.strip() for t in tags_out if t.strip())
+          for t in existing_tags:
+              p = parse_ver(t)
+              if p and not p[3]:  # use stable/numeric base tags for auto-bump tracking
+                  candidates.append(p)
+
+          if os.path.exists('module-src/module.prop'):
+              with open('module-src/module.prop', 'r', encoding='utf-8') as f:
+                  for line in f:
+                      if line.startswith('version='):
+                          p = parse_ver(line.split('=', 1)[1])
+                          if p:
+                              candidates.append((p[0], p[1], p[2], ''))
+
+          base = max(candidates, key=lambda x: (x[0], x[1], x[2]))
+          base_str = f"v{base[0]}.{base[1]}.{base[2]}"
+
+          event_name = os.environ.get('EVENT_NAME', '')
+          raw_input = (os.environ.get('INPUT_VER') or '').strip()
+
+          if event_name == 'workflow_dispatch' and raw_input and raw_input.lower() != 'auto':
+              parsed = parse_ver(raw_input)
+              if not parsed:
+                  print(f"::error::Invalid version '{raw_input}'. Expected format like v1.0.4", file=sys.stderr)
+                  sys.exit(1)
+              major, minor, patch, suffix = parsed
+              tag = f"v{major}.{minor}.{patch}{suffix}"
+          else:
+              major, minor, patch = base[0], base[1], base[2] + 1
+              tag = f"v{major}.{minor}.{patch}"
+              while tag in existing_tags:
+                  patch += 1
+                  tag = f"v{major}.{minor}.{patch}"
+
+          ver_code = major * 10000 + minor * 100 + patch
+          next_suggested = f"v{major}.{minor}.{patch + 1}"
+          print(tag, ver_code, next_suggested, base_str)
+          PY
+          )
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_PRE" ]; then
+            IS_PRE="$INPUT_PRE"
+          else
+            IS_PRE="true"
           fi
-          MAJOR="${BASH_REMATCH[1]}"
-          MINOR="${BASH_REMATCH[2]}"
-          PATCH="${BASH_REMATCH[3]}"
-          TAG="v${MAJOR}.${MINOR}.${PATCH}${BASH_REMATCH[4]}"
-          VER_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "ver_code=$VER_CODE" >> "$GITHUB_OUTPUT"
-          echo "Prepared release tag=$TAG versionCode=$VER_CODE"
+          echo "next_suggested=$NEXT_SUGGESTED" >> "$GITHUB_OUTPUT"
+          echo "base_ver=$BASE_VER" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRE" >> "$GITHUB_OUTPUT"
+          echo "Version resolved: base=$BASE_VER -> release=$TAG (versionCode=$VER_CODE), next=$NEXT_SUGGESTED"
 
       - name: Verify shell script syntax
         shell: bash
@@ -55,12 +126,21 @@ jobs:
             sh -n "$f"
           done
 
-      - name: Inject version into module.prop
+      - name: Update & commit tracked version in module.prop
         shell: bash
         run: |
           sed -i "s/^version=.*/version=${{ steps.ver.outputs.tag }}/" module-src/module.prop
           sed -i "s/^versionCode=.*/versionCode=${{ steps.ver.outputs.ver_code }}/" module-src/module.prop
           cat module-src/module.prop
+
+          if ! git diff --quiet module-src/module.prop; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add module-src/module.prop
+            git commit -m "chore: bump module version to ${{ steps.ver.outputs.tag }} [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}" || echo "::warning::Could not push module.prop bump (branch may be protected); git tag still tracks ${{ steps.ver.outputs.tag }}"
+          fi
 
       - name: Download ARM64 Xray-core & static cURL
         shell: bash
@@ -116,9 +196,19 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: NETMODsu ${{ steps.ver.outputs.tag }}
-          prerelease: ${{ inputs.prerelease }}
+          prerelease: ${{ steps.ver.outputs.is_prerelease }}
           make_latest: false
           generate_release_notes: true
           files: |
             dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}.zip
             dist-release/NETMODsu-KSU-${{ steps.ver.outputs.tag }}.zip.sha256
+
+      - name: Write release summary
+        shell: bash
+        run: |
+          {
+            echo "### NETMODsu Release Summary"
+            echo "- **Previous version:** \`${{ steps.ver.outputs.base_ver }}\`"
+            echo "- **Published pre-release:** \`${{ steps.ver.outputs.tag }}\` (\`versionCode=${{ steps.ver.outputs.ver_code }}\`)"
+            echo "- **Next suggested version:** \`${{ steps.ver.outputs.next_suggested }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

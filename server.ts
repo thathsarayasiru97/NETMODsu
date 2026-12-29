@@ -46,7 +46,13 @@ function getModuleVersion(): string {
   } catch {
     // fallback
   }
-  return 'v1.0.0';
+  return 'v1.0.3';
+}
+
+function getNextPatchVersion(ver: string): string {
+  const m = ver.trim().match(/^v?(\d+)\.(\d+)\.(\d+)/);
+  if (!m) return 'v1.0.4';
+  return `v${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
 }
 
 async function buildFlashableZip(options?: {
@@ -142,10 +148,12 @@ async function startServer() {
     const files = [...srcFiles, ...binFiles].sort((a, b) => a.path.localeCompare(b.path));
     const totalRawBytes = files.reduce((acc, f) => acc + f.size, 0);
 
+    const currentVersion = getModuleVersion();
     res.json({
       id: 'netmodsu',
       name: 'NETMODsu',
-      version: getModuleVersion(),
+      version: currentVersion,
+      nextVersion: getNextPatchVersion(currentVersion),
       arch: 'arm64-v8a',
       xrayVersion: 'v26.12.22',
       curlVersion: '8.24.0',
