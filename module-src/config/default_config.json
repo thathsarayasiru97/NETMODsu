@@ -47,18 +47,10 @@
       "tag": "proxy",
       "protocol": "vless",
       "settings": {
-        "vnext": [
-          {
-            "address": "example.com",
-            "port": 443,
-            "users": [
-              {
-                "id": "YOUR_UUID_HERE",
-                "encryption": "none"
-              }
-            ]
-          }
-        ]
+        "address": "example.com",
+        "port": 443,
+        "id": "YOUR_UUID_HERE",
+        "encryption": "none"
       },
       "streamSettings": {
         "network": "ws",

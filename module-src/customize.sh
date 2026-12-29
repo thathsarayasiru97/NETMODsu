@@ -19,6 +19,9 @@ mkdir -p "$DATA_DIR/profiles"
 if [ ! -f "$DATA_DIR/config.json" ] && [ -f "$MODPATH/config/default_config.json" ]; then
   cp -f "$MODPATH/config/default_config.json" "$DATA_DIR/config.json"
   ui_print "- Installed initial Xray configuration"
+elif grep -q "YOUR_UUID_HERE" "$DATA_DIR/config.json" 2>/dev/null && grep -q '"vnext"' "$DATA_DIR/config.json" 2>/dev/null; then
+  cp -f "$MODPATH/config/default_config.json" "$DATA_DIR/config.json"
+  ui_print "- Upgraded default placeholder configuration"
 else
   ui_print "- Preserving existing Xray configuration"
 fi

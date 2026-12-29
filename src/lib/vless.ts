@@ -98,8 +98,13 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
   const vcn = params.get('vcn') || params.get('verifyPeerCertByName') || '';
   const pcs = params.get('pcs') || params.get('pinnedPeerCertSha256') || '';
 
-  const userObj: Record<string, unknown> = { id: uuid, encryption };
-  if (flow) userObj.flow = flow;
+  const outboundSettings: Record<string, unknown> = {
+    address: host,
+    port,
+    id: uuid,
+    encryption,
+  };
+  if (flow) outboundSettings.flow = flow;
 
   const streamSettings: Record<string, unknown> = {
     network: network === 'http' ? 'xhttp' : network,
@@ -186,9 +191,7 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
       {
         tag: 'proxy',
         protocol: 'vless',
-        settings: {
-          vnext: [{ address: host, port, users: [userObj] }],
-        },
+        settings: outboundSettings,
         streamSettings,
       },
       {
@@ -229,4 +232,34 @@ export function parseVlessUri(uri: string): ParsedVlessProfile {
     uri: raw,
     config,
   };
+}
+
+export function migrateVlessConfig(config: Record<string, unknown>): boolean {
+  const outbounds = config?.outbounds;
+  if (!Array.isArray(outbounds)) return false;
+  let changed = false;
+  for (const ob of outbounds) {
+    if (
+      ob &&
+      typeof ob === 'object' &&
+      ob.protocol === 'vless' &&
+      ob.settings &&
+      typeof ob.settings === 'object' &&
+      Array.isArray(ob.settings.vnext) &&
+      ob.settings.vnext[0]
+    ) {
+      const v = ob.settings.vnext[0];
+      const u = Array.isArray(v.users) && v.users[0] ? v.users[0] : {};
+      const flat: Record<string, unknown> = {
+        address: v.address,
+        port: v.port,
+        id: u.id || '',
+        encryption: u.encryption || 'none',
+      };
+      if (u.flow) flat.flow = u.flow;
+      ob.settings = flat;
+      changed = true;
+    }
+  }
+  return changed;
 }

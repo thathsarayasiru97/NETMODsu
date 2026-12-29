@@ -98,8 +98,13 @@
     const vcn = params.get('vcn') || params.get('verifyPeerCertByName') || '';
     const pcs = params.get('pcs') || params.get('pinnedPeerCertSha256') || '';
 
-    const userObj = { id: uuid, encryption: encryption };
-    if (flow) userObj.flow = flow;
+    const outboundSettings = {
+      address: host,
+      port: port,
+      id: uuid,
+      encryption: encryption
+    };
+    if (flow) outboundSettings.flow = flow;
 
     const streamSettings = {
       network: network === 'http' ? 'xhttp' : network,
@@ -179,7 +184,7 @@
         {
           tag: 'proxy',
           protocol: 'vless',
-          settings: { vnext: [{ address: host, port: port, users: [userObj] }] },
+          settings: outboundSettings,
           streamSettings: streamSettings
         },
         { tag: 'direct', protocol: 'freedom', streamSettings: { sockopt: { mark: 255 } } },
@@ -207,6 +212,27 @@
       config: xrayConfig,
       pingMs: null
     };
+  }
+
+  function migrateVlessConfig(cfg) {
+    if (!cfg || !Array.isArray(cfg.outbounds)) return false;
+    let changed = false;
+    cfg.outbounds.forEach((ob) => {
+      if (ob && ob.protocol === 'vless' && ob.settings && Array.isArray(ob.settings.vnext) && ob.settings.vnext[0]) {
+        const v = ob.settings.vnext[0];
+        const u = Array.isArray(v.users) && v.users[0] ? v.users[0] : {};
+        const flat = {
+          address: v.address,
+          port: v.port,
+          id: u.id || '',
+          encryption: u.encryption || 'none'
+        };
+        if (u.flow) flat.flow = u.flow;
+        ob.settings = flat;
+        changed = true;
+      }
+    });
+    return changed;
   }
 
   // State
@@ -354,6 +380,17 @@
       }
     } catch (_) {}
 
+    let migratedAny = false;
+    state.profiles.forEach((p) => {
+      if (p && p.config && migrateVlessConfig(p.config)) {
+        migratedAny = true;
+      }
+    });
+    if (migratedAny && hasKsu) {
+      const payload = JSON.stringify({ activeId: state.activeProfileId, profiles: state.profiles });
+      await ksuExec(`sh ${CTL} save-profiles-b64 '${toBase64(payload)}'`);
+    }
+
     state.bypassUids = new Set((bypRes.stdout || '').split(/\s+/).map((x) => x.trim()).filter(Boolean));
     renderDashboard();
     renderSettings();
@@ -378,6 +415,7 @@
   }
 
   async function activateProfile(profile) {
+    migrateVlessConfig(profile.config);
     state.activeProfileId = profile.id;
     await persistProfiles();
     if (hasKsu) {
@@ -397,6 +435,7 @@
   }
 
   async function pingProfile(profile) {
+    migrateVlessConfig(profile.config);
     if (!hasKsu) {
       profile.pingMs = Math.floor(85 + Math.random() * 90);
       renderProfiles();
