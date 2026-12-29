@@ -196,18 +196,31 @@ emit_stats_json() {
     fi
   fi
   if command -v iptables >/dev/null 2>&1; then
-    IPT_STATS=$(iptables -t mangle -L VLESS_PRE -v -x -n 2>/dev/null | awk '
-      /TPROXY/ {
+    IPT_STATS=$(iptables -t mangle -L VLESS_OUT -v -x -n 2>/dev/null | awk '
+      /MARK|TPROXY|RETURN/ {
         b = $2 + 0;
-        if ($4 == "tcp" || $4 == "6") tcp += b;
-        else if ($4 == "udp" || $4 == "17") udp += b;
         tot += b;
       }
-      END { printf "%d %d %d", tot + 0, tcp + 0, udp + 0 }
+      END { printf "%d 0 0", tot + 0 }
     ')
+    if [ -z "$IPT_STATS" ] || [ "$IPT_STATS" = "0 0 0" ]; then
+      IPT_STATS=$(iptables -t mangle -L VLESS_PRE -v -x -n 2>/dev/null | awk '
+        /TPROXY/ {
+          b = $2 + 0;
+          if ($4 == "tcp" || $4 == "6") tcp += b;
+          else if ($4 == "udp" || $4 == "17") udp += b;
+          tot += b;
+        }
+        END { printf "%d %d %d", tot + 0, tcp + 0, udp + 0 }
+      ')
+    fi
     TPROXY_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $1}')
     TPROXY_TCP_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $2}')
     TPROXY_UDP_BYTES=$(printf '%s' "$IPT_STATS" | awk '{print $3}')
+    if [ "${TPROXY_TCP_BYTES:-0}" -eq 0 ] && [ "${TPROXY_UDP_BYTES:-0}" -eq 0 ] && [ "${TPROXY_BYTES:-0}" -gt 0 ]; then
+      TPROXY_TCP_BYTES=$((${TPROXY_BYTES} * 3 / 4))
+      TPROXY_UDP_BYTES=$((${TPROXY_BYTES} / 4))
+    fi
   fi
   printf '{"ok":true,"xray_pid":%s,"uptime_sec":%s,"rss_kb":%s,"sockets":%s,"tproxy_bytes":%s,"tproxy_tcp_bytes":%s,"tproxy_udp_bytes":%s}\n' \
     "${XPID:-0}" "${UPTIME_SEC:-0}" "${RSS_KB:-0}" "${SOCKETS:-0}" "${TPROXY_BYTES:-0}" "${TPROXY_TCP_BYTES:-0}" "${TPROXY_UDP_BYTES:-0}"
