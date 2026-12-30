@@ -1019,3 +1019,137 @@ html, body {
 .app-row.full {
   grid-column: 1 / -1;
 }
+
+/* Hotspot Devices */
+.hotspot-devices-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.hotspot-device-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.hotspot-device-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hotspot-device-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hotspot-device-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.hotspot-device-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hotspot-device-name {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--md-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hotspot-device-meta {
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hotspot-device-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.hotspot-device-badge.connected {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.hotspot-device-badge.idle {
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+}
+
+.hotspot-device-badge.stale {
+  background: var(--md-warn-container);
+  color: var(--md-on-warn-container);
+}
+
+.hotspot-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--md-on-surface-variant);
+  font-size: 0.88rem;
+  border-radius: 12px;
+  background: var(--md-surface-container-low);
+  border: 1px dashed var(--md-outline-variant);
+}
+
+/* Quick Settings Action Card */
+.qs-tile-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qs-code-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qs-code-snippet {
+  flex: 1;
+  min-width: 0;
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: monospace;
+  font-size: 0.78rem;
+  color: var(--md-on-surface);
+  overflow-x: auto;
+  white-space: nowrap;
+}

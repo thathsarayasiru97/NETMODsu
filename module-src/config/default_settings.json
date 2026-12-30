@@ -5,5 +5,7 @@
   "dns_mode": "proxy",
   "ping_url": "https://cp.cloudflare.com/generate_204",
   "hotspot_proxy": false,
+  "health_check": true,
+  "auto_failover": true,
   "theme": "auto"
 }

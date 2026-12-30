@@ -12,6 +12,8 @@ const EXECUTABLE_PATHS = new Set([
   'service.sh',
   'uninstall.sh',
   'customize.sh',
+  'action.sh',
+  'hotinstall.sh',
   'META-INF/com/google/android/update-binary',
   'bin/xray',
   'bin/curl',

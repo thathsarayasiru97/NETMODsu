@@ -20,6 +20,7 @@ export interface ModuleSettings {
   ping_url: string;
   hotspot_proxy: boolean;
   health_check: boolean;
+  auto_failover?: boolean;
   theme: 'auto' | 'light' | 'dark';
 }
 
@@ -31,6 +32,7 @@ export const DEFAULT_SETTINGS: ModuleSettings = {
   ping_url: 'https://cp.cloudflare.com/generate_204',
   hotspot_proxy: false,
   health_check: true,
+  auto_failover: true,
   theme: 'auto',
 };
 

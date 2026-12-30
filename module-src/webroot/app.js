@@ -370,10 +370,11 @@
   // State
   const state = {
     runtime: { active: false, enabled: true, mode: 'mobile_only', network: 'mobile', iface: 'rmnet_data0', xray_running: false, config_ready: false, variant: 'arm64' },
-    settings: { mode: 'mobile_only', auto_boot: true, ipv6_mode: 'block', dns_mode: 'proxy', ping_url: 'https://cp.cloudflare.com/generate_204', hotspot_proxy: false, health_check: true, theme: 'auto' },
+    settings: { mode: 'mobile_only', auto_boot: true, ipv6_mode: 'block', dns_mode: 'proxy', ping_url: 'https://cp.cloudflare.com/generate_204', hotspot_proxy: false, health_check: true, auto_failover: true, theme: 'auto' },
     profiles: [],
     activeProfileId: null,
     bypassUids: new Set(),
+    hotspotClients: [],
     apps: [],
     appsOnlySelected: false,
     renamingProfileId: null,
@@ -465,6 +466,8 @@
     $('set-autoboot').setAttribute('aria-checked', s.auto_boot ? 'true' : 'false');
     $('set-hotspot').setAttribute('aria-checked', s.hotspot_proxy ? 'true' : 'false');
     $('set-healthcheck').setAttribute('aria-checked', s.health_check !== false ? 'true' : 'false');
+    const autoFoEl = $('set-autofailover');
+    if (autoFoEl) autoFoEl.setAttribute('aria-checked', s.auto_failover !== false ? 'true' : 'false');
     const pingInput = $('set-ping-url');
     if (pingInput && document.activeElement !== pingInput) {
       pingInput.value = s.ping_url || 'https://cp.cloudflare.com/generate_204';
@@ -473,6 +476,60 @@
     document.querySelectorAll('.dns-btn').forEach((b) => b.classList.toggle('active', b.dataset.dns === s.dns_mode));
     updateBypassSummary();
     applyTheme(s.theme);
+  }
+
+  function renderHotspotClients(clients) {
+    const listEl = $('hotspot-devices-list');
+    const countEl = $('hotspot-client-count');
+    if (!listEl) return;
+
+    const arr = Array.isArray(clients) ? clients : [];
+    const activeCount = arr.filter((c) => c.status === 'connected').length;
+
+    if (countEl) {
+      if (arr.length === 0) {
+        countEl.textContent = state.settings.hotspot_proxy ? '0 devices (Hotspot active)' : '0 devices (Tethering idle)';
+      } else {
+        countEl.textContent = `${activeCount} connected · ${arr.length} total`;
+      }
+    }
+
+    if (arr.length === 0) {
+      listEl.innerHTML = '<div class="hotspot-empty">' +
+        (state.settings.hotspot_proxy ? 'No client devices currently connected to hotspot' : 'Hotspot proxying is disabled. Enable in Settings to route tethered clients.') +
+        '</div>';
+      return;
+    }
+
+    listEl.innerHTML = '';
+    arr.forEach((dev) => {
+      const item = document.createElement('div');
+      item.className = 'hotspot-device-item';
+
+      const statusClass = dev.status === 'connected' ? 'connected' : (dev.status === 'idle' ? 'idle' : 'stale');
+      const statusLabel = dev.status === 'connected' ? 'Active' : (dev.status === 'idle' ? 'Idle' : 'Stale');
+
+      item.innerHTML = `
+        <div class="hotspot-device-main">
+          <div class="hotspot-device-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+              <line x1="12" y1="18" x2="12.01" y2="18"/>
+            </svg>
+          </div>
+          <div class="hotspot-device-details">
+            <span class="hotspot-device-name">${escapeHtml(dev.hostname || 'Client Device')}</span>
+            <div class="hotspot-device-meta">
+              <span><strong>IP:</strong> ${escapeHtml(dev.ip || '--')}</span>
+              <span><strong>MAC:</strong> ${escapeHtml(dev.mac || '--')}</span>
+              <span><strong>Iface:</strong> ${escapeHtml(dev.iface || 'wlan')}</span>
+            </div>
+          </div>
+        </div>
+        <span class="hotspot-device-badge ${statusClass}">${statusLabel}</span>
+      `;
+      listEl.appendChild(item);
+    });
   }
 
   function renderProfiles() {
@@ -564,7 +621,7 @@
   }
 
   function parseUiBundle(raw) {
-    const out = { runtime: '', settings: '', profiles: '', bypass: '', speedtest: '', history: '', stats: '' };
+    const out = { runtime: '', settings: '', profiles: '', bypass: '', speedtest: '', history: '', stats: '', hotspot_clients: '' };
     const map = [
       ['___RUNTIME___', 'runtime'],
       ['___SETTINGS___', 'settings'],
@@ -572,7 +629,8 @@
       ['___BYPASS___', 'bypass'],
       ['___SPEEDTEST___', 'speedtest'],
       ['___HISTORY___', 'history'],
-      ['___STATS___', 'stats']
+      ['___STATS___', 'stats'],
+      ['___HOTSPOT_CLIENTS___', 'hotspot_clients']
     ];
     let curKey = null;
     const buf = [];
@@ -623,6 +681,10 @@
         renderSettings();
         renderProfiles();
         renderSpeedHistory();
+        renderHotspotClients([
+          { ip: '192.168.43.45', mac: '02:11:22:33:44:55', hostname: 'Pixel-8-Pro', iface: 'wlan1', status: 'connected' },
+          { ip: '192.168.43.12', mac: '06:22:33:44:55:66', hostname: 'Galaxy-Tab', iface: 'wlan1', status: 'connected' }
+        ]);
         loadStats();
         return;
       }
@@ -686,10 +748,17 @@
           renderStatsObj(JSON.parse(parts.stats));
         }
       } catch (_) {}
+      try {
+        if (parts.hotspot_clients) {
+          const hc = JSON.parse(parts.hotspot_clients);
+          if (Array.isArray(hc)) state.hotspotClients = hc;
+        }
+      } catch (_) {}
       renderDashboard();
       renderSettings();
       renderProfiles();
       renderSpeedHistory();
+      renderHotspotClients(state.hotspotClients);
     } finally {
       state.isLoadingAll = false;
     }
@@ -1173,6 +1242,49 @@
     saveSettings(true);
   });
 
+  const autoFoEl = $('set-autofailover');
+  if (autoFoEl) {
+    autoFoEl.addEventListener('click', () => {
+      state.settings.auto_failover = state.settings.auto_failover === false;
+      saveSettings(true);
+    });
+  }
+
+  const btnHotspotRef = $('btn-hotspot-refresh');
+  if (btnHotspotRef) {
+    btnHotspotRef.addEventListener('click', async () => {
+      btnHotspotRef.disabled = true;
+      btnHotspotRef.textContent = 'Scanning...';
+      if (!hasKsu) {
+        setTimeout(() => {
+          btnHotspotRef.disabled = false;
+          btnHotspotRef.textContent = 'Refresh';
+          renderHotspotClients([
+            { ip: '192.168.43.45', mac: '02:11:22:33:44:55', hostname: 'Pixel-8-Pro', iface: 'wlan1', status: 'connected' },
+            { ip: '192.168.43.12', mac: '06:22:33:44:55:66', hostname: 'Galaxy-Tab', iface: 'wlan1', status: 'connected' }
+          ]);
+          showToast('Refreshed hotspot clients');
+        }, 300);
+        return;
+      }
+      const res = await ksuExec(`sh ${CTL} hotspot-clients`);
+      btnHotspotRef.disabled = false;
+      btnHotspotRef.textContent = 'Refresh';
+      try {
+        const parsed = JSON.parse((res.stdout || '').trim());
+        if (Array.isArray(parsed)) {
+          state.hotspotClients = parsed;
+          renderHotspotClients(state.hotspotClients);
+          showToast(`Found ${parsed.length} client device(s)`);
+        } else {
+          renderHotspotClients([]);
+        }
+      } catch (_) {
+        showToast('Failed to parse hotspot clients');
+      }
+    });
+  }
+
   document.querySelectorAll('.ipv6-btn').forEach((b) => {
     b.addEventListener('click', () => { state.settings.ipv6_mode = b.dataset.ipv6; saveSettings(false); });
   });
@@ -1195,13 +1307,35 @@
     if (!hasKsu) {
       state.runtime.enabled = !state.runtime.enabled;
       renderDashboard();
-      showToast(state.runtime.enabled ? 'QS Tile: Enabled' : 'QS Tile: Disabled');
+      showToast(state.runtime.enabled ? 'Action Toggle: Enabled' : 'Action Toggle: Disabled');
       return;
     }
-    const res = await ksuExec(`sh /data/adb/modules/netmodsu/scripts/toggle.sh`);
+    await ksuExec(`sh /data/adb/modules/netmodsu/action.sh`);
     await loadAll();
     showToast(state.runtime.enabled ? 'NETMODsu Enabled' : 'NETMODsu Disabled');
   });
+
+  const btnCopyQs = $('btn-copy-qs-cmd');
+  if (btnCopyQs) {
+    btnCopyQs.addEventListener('click', async () => {
+      const cmdText = $('qs-cmd-text') ? $('qs-cmd-text').textContent.trim() : 'su -c sh /data/adb/modules/netmodsu/action.sh';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(cmdText);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = cmdText;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast('Root command copied to clipboard');
+      } catch (_) {
+        showToast('Failed to copy command');
+      }
+    });
+  }
 
   $('btn-reset-usage').addEventListener('click', async () => {
     if (!window.confirm('Reset recorded data usage counters?')) return;

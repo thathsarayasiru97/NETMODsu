@@ -130,6 +130,8 @@ jobs:
           sh -n module-src/customize.sh
           sh -n module-src/uninstall.sh
           sh -n module-src/service.sh
+          sh -n module-src/action.sh
+          sh -n module-src/hotinstall.sh
           sh -n module-src/META-INF/com/google/android/update-binary
           for f in module-src/scripts/*.sh; do
             sh -n "$f"
@@ -233,6 +235,8 @@ jobs:
               "$STAGE_DIR/scripts/"*.sh \
               "$STAGE_DIR/bin/xray" \
               "$STAGE_DIR/bin/curl"
+            [ -f "$STAGE_DIR/action.sh" ] && chmod 0755 "$STAGE_DIR/action.sh"
+            [ -f "$STAGE_DIR/hotinstall.sh" ] && chmod 0755 "$STAGE_DIR/hotinstall.sh"
 
             (cd "$STAGE_DIR" && zip -r9 -D "../dist-release/$ZIP_NAME" . -x '*.DS_Store' '__MACOSX/*')
             (cd dist-release && sha256sum "$ZIP_NAME" > "${ZIP_NAME}.sha256")

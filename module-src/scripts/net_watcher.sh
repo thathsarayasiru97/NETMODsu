@@ -66,8 +66,19 @@ run_health_check() {
     if [ "$LAST_HEAL_TS" -eq 0 ] || [ $((NOW_HC - LAST_HEAL_TS)) -ge "$HEAL_COOLDOWN" ]; then
       LAST_HEAL_TS="$NOW_HC"
       HEALTH_FAILS=0
-      log_msg "Tunnel stalled; auto-reloading Xray"
-      sh "$SCRIPT_DIR/netmodsu.sh" reload-xray >/dev/null 2>&1
+      AUTO_FO=$(json_get "$SETTINGS_FILE" "auto_failover" "true")
+      if [ "$AUTO_FO" = "true" ] || [ "$AUTO_FO" = "1" ]; then
+        log_msg "Tunnel stalled (3 probe failures); attempting smart auto-failover"
+        if sh "$SCRIPT_DIR/netmodsu.sh" auto-failover; then
+          log_msg "Smart auto-failover succeeded"
+        else
+          log_msg "Auto-failover fallback: reloading current Xray node"
+          sh "$SCRIPT_DIR/netmodsu.sh" reload-xray >/dev/null 2>&1
+        fi
+      else
+        log_msg "Tunnel stalled; auto-reloading Xray"
+        sh "$SCRIPT_DIR/netmodsu.sh" reload-xray >/dev/null 2>&1
+      fi
     fi
   fi
 }

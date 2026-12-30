@@ -226,6 +226,98 @@ emit_stats_json() {
     "${XPID:-0}" "${UPTIME_SEC:-0}" "${RSS_KB:-0}" "${SOCKETS:-0}" "${TPROXY_BYTES:-0}" "${TPROXY_TCP_BYTES:-0}" "${TPROXY_UDP_BYTES:-0}"
 }
 
+emit_hotspot_clients_json() {
+  LEASE_FILE=""
+  for F in \
+    /data/misc/apexdata/com.android.tethering/misc/dhcp/dnsmasq.leases \
+    /data/misc/dhcp/dnsmasq.leases \
+    /data/misc/wifi/dnsmasq.leases; do
+    if [ -s "$F" ]; then
+      LEASE_FILE="$F"
+      break
+    fi
+  done
+
+  if [ ! -r "/proc/net/arp" ]; then
+    printf '[]\n'
+    return 0
+  fi
+
+  awk -v lease_file="$LEASE_FILE" '
+    BEGIN {
+      if (lease_file != "") {
+        while ((getline line < lease_file) > 0) {
+          n = split(line, parts, /[ \t]+/)
+          if (n >= 4) {
+            l_mac = tolower(parts[2])
+            l_ip = parts[3]
+            l_host = parts[4]
+            if (l_host == "*") l_host = ""
+            lease_host_by_ip[l_ip] = l_host
+            lease_host_by_mac[l_mac] = l_host
+            lease_mac_by_ip[l_ip] = l_mac
+            lease_ips[l_ip] = 1
+          }
+        }
+        close(lease_file)
+      }
+      client_count = 0
+    }
+    NR > 1 {
+      ip = $1
+      flags = $3
+      mac = tolower($4)
+      dev = $6
+
+      if (dev ~ /^(rmnet|ccmni|wwan|pdp|tun|ppp|lo|dummy|sit|ip6tnl)/) next
+
+      status = (flags == "0x2") ? "connected" : "stale"
+      if (mac == "00:00:00:00:00:00") status = "stale"
+
+      host = ""
+      if (ip in lease_host_by_ip && lease_host_by_ip[ip] != "") host = lease_host_by_ip[ip]
+      else if (mac in lease_host_by_mac && lease_host_by_mac[mac] != "") host = lease_host_by_mac[mac]
+
+      client_count++
+      client_ip[client_count] = ip
+      client_mac[client_count] = (mac != "00:00:00:00:00:00") ? mac : (ip in lease_mac_by_ip ? lease_mac_by_ip[ip] : "unknown")
+      client_host[client_count] = host
+      client_dev[client_count] = dev
+      client_status[client_count] = status
+      seen_ip[ip] = 1
+    }
+    END {
+      for (lip in lease_ips) {
+        if (!(lip in seen_ip)) {
+          client_count++
+          client_ip[client_count] = lip
+          client_mac[client_count] = lease_mac_by_ip[lip]
+          client_host[client_count] = lease_host_by_ip[lip]
+          client_dev[client_count] = "hotspot"
+          client_status[client_count] = "idle"
+        }
+      }
+
+      printf "["
+      for (i = 1; i <= client_count; i++) {
+        if (i > 1) printf ","
+        h = client_host[i]
+        if (h == "") {
+          m = client_mac[i]
+          if (length(m) >= 17) {
+            h = "Client-" substr(m, 13, 2) substr(m, 16, 2)
+          } else {
+            h = "Device-" client_ip[i]
+          }
+        }
+        printf "{\"ip\":\"%s\",\"mac\":\"%s\",\"hostname\":\"%s\",\"iface\":\"%s\",\"status\":\"%s\"}", \
+          client_ip[i], client_mac[i], h, client_dev[i], client_status[i]
+      }
+      printf "]\n"
+    }
+  ' /proc/net/arp 2>/dev/null || printf '[]\n'
+}
+
 case "$1" in
   start)
     acquire_xray_lock
@@ -297,6 +389,8 @@ case "$1" in
     cat "$DATA_DIR/speedtest_history.json" 2>/dev/null
     printf '\n___STATS___\n'
     emit_stats_json
+    printf '\n___HOTSPOT_CLIENTS___\n'
+    emit_hotspot_clients_json
     ;;
   set-state)
     VAL="$2"
@@ -554,8 +648,159 @@ case "$1" in
     shift
     sh "$SCRIPT_DIR/speedtest.sh" "$@"
     ;;
+  auto-failover)
+    if [ ! -f "$PROFILES_FILE" ] || [ ! -s "$PROFILES_FILE" ]; then
+      log_msg "Auto-failover skipped: no profiles.json found"
+      printf '{"ok":false,"error":"No profiles found"}\n'
+      exit 1
+    fi
+
+    CANDIDATES=$(awk '
+      BEGIN { json = "" }
+      { json = json $0 }
+      END {
+        activeId = ""
+        if (match(json, /"activeId"[[:space:]]*:[[:space:]]*"[^"]+"/)) {
+          s = substr(json, RSTART, RLENGTH)
+          sub(/^[^:]*:[[:space:]]*"/, "", s)
+          sub(/".*$/, "", s)
+          activeId = s
+        }
+
+        n = split(json, parts, /"id"[[:space:]]*:[[:space:]]*"/)
+        count = 0
+        for (i = 2; i <= n; i++) {
+          p = parts[i]
+          id = substr(p, 1, index(p, "\"") - 1)
+          if (id == "" || id == activeId) continue
+
+          name = id
+          if (match(p, /"name"[[:space:]]*:[[:space:]]*"[^"]+"/)) {
+            nm = substr(p, RSTART, RLENGTH)
+            sub(/^[^:]*:[[:space:]]*"/, "", nm)
+            sub(/".*$/, "", nm)
+            name = nm
+          }
+
+          ping = 900000
+          if (match(p, /"pingMs"[[:space:]]*:[[:space:]]*-?[0-9]+/)) {
+            pg = substr(p, RSTART, RLENGTH)
+            sub(/^[^:]*:[[:space:]]*/, "", pg)
+            pingVal = pg + 0
+            if (pingVal > 0) ping = pingVal
+            else if (pingVal == 0) ping = 900000
+            else ping = 9999999
+          }
+
+          ids[count] = id
+          names[count] = name
+          pings[count] = ping
+          count++
+        }
+
+        for (i = 0; i < count - 1; i++) {
+          for (j = i + 1; j < count; j++) {
+            if (pings[j] < pings[i]) {
+              tI = ids[i]; ids[i] = ids[j]; ids[j] = tI
+              tN = names[i]; names[i] = names[j]; names[j] = tN
+              tP = pings[i]; pings[i] = pings[j]; pings[j] = tP
+            }
+          }
+        }
+
+        for (i = 0; i < count; i++) {
+          print ids[i] "\t" pings[i] "\t" names[i]
+        }
+      }
+    ' "$PROFILES_FILE" 2>/dev/null)
+
+    if [ -z "$CANDIDATES" ]; then
+      log_msg "Auto-failover: No alternate candidate profile found (only 1 profile configured)"
+      printf '{"ok":false,"error":"No alternate candidate profile"}\n'
+      exit 1
+    fi
+
+    FOUND=0
+    OLD_IFS="$IFS"
+    IFS='
+'
+    for LINE in $CANDIDATES; do
+      IFS="$OLD_IFS"
+      CAND_ID=$(printf '%s' "$LINE" | cut -f1)
+      CAND_PING=$(printf '%s' "$LINE" | cut -f2)
+      CAND_NAME=$(printf '%s' "$LINE" | cut -f3-)
+
+      [ -n "$CAND_ID" ] || continue
+
+      TMP_CAND_CFG="$DATA_DIR/cand.$$.tmp.json"
+      if [ -s "$PROFILES_DIR/$CAND_ID.json" ]; then
+        cp -f "$PROFILES_DIR/$CAND_ID.json" "$TMP_CAND_CFG"
+      else
+        awk -v target_id="$CAND_ID" '
+          { json = json $0 }
+          END {
+            idx = index(json, "\"id\":\"" target_id "\"")
+            if (idx == 0) {
+              match(json, "\"id\"[[:space:]]*:[[:space:]]*\"" target_id "\"")
+              idx = RSTART
+            }
+            if (idx == 0) exit 1
+            cfg_idx = index(substr(json, idx), "\"config\"")
+            if (cfg_idx == 0) exit 1
+            start_pos = idx + cfg_idx - 1
+            brace_start = index(substr(json, start_pos), "{")
+            if (brace_start == 0) exit 1
+            cfg_start = start_pos + brace_start - 1
+            depth = 0
+            len = length(json)
+            for (i = cfg_start; i <= len; i++) {
+              c = substr(json, i, 1)
+              if (c == "{") depth++
+              else if (c == "}") {
+                depth--
+                if (depth == 0) {
+                  print substr(json, cfg_start, i - cfg_start + 1)
+                  exit 0
+                }
+              }
+            }
+            exit 1
+          }
+        ' "$PROFILES_FILE" > "$TMP_CAND_CFG" 2>/dev/null
+      fi
+
+      if [ -s "$TMP_CAND_CFG" ] && "$XRAY_BIN" run -test -format json -c "$TMP_CAND_CFG" >/dev/null 2>&1; then
+        mv "$TMP_CAND_CFG" "$CONFIG_FILE"
+        CUR_SIG=$(stat -c '%s_%Y' "$CONFIG_FILE" 2>/dev/null || wc -c < "$CONFIG_FILE" 2>/dev/null | tr -d '[:space:]')
+        [ -n "$CUR_SIG" ] && printf '%s' "$CUR_SIG" > "$CONFIG_VALID_STAMP"
+        sed -i -E 's/"activeId"[[:space:]]*:[[:space:]]*("[^"]*"|null)/"activeId":"'"$CAND_ID"'"/g' "$PROFILES_FILE" 2>/dev/null
+        rm -f "$RUNTIME_DNS_FILE" "$RUNTIME_CFG"
+        FOUND=1
+        log_msg "Auto-failover switched active profile to '$CAND_NAME' ($CAND_ID)"
+        sh "$SCRIPT_DIR/netmodsu.sh" reload-xray >/dev/null 2>&1
+        sh "$SCRIPT_DIR/net_watcher.sh" --once >/dev/null 2>&1
+        printf '{"ok":true,"switched_to":"%s","id":"%s"}\n' "$CAND_NAME" "$CAND_ID"
+        break
+      else
+        rm -f "$TMP_CAND_CFG"
+        log_msg "Auto-failover: candidate '$CAND_NAME' ($CAND_ID) failed config test, trying next..."
+      fi
+    done
+    IFS="$OLD_IFS"
+
+    if [ "$FOUND" = "1" ]; then
+      exit 0
+    else
+      log_msg "Auto-failover: all alternate candidate profiles failed test"
+      printf '{"ok":false,"error":"All candidate profiles failed"}\n'
+      exit 1
+    fi
+    ;;
+  hotspot-clients)
+    emit_hotspot_clients_json
+    ;;
   *)
-    echo "Usage: $0 {start|stop|restart|reload-xray|sync|status|stats|set-state|ping|speedtest|speedtest-bg|save-speedtest-history-b64|export-backup-b64|list-backups-b64|read-backup-b64|collect-debug-b64|list-dirs-b64|logs|clear-logs}"
+    echo "Usage: $0 {start|stop|restart|reload-xray|sync|status|stats|set-state|auto-failover|hotspot-clients|ping|speedtest|speedtest-bg|save-speedtest-history-b64|export-backup-b64|list-backups-b64|read-backup-b64|collect-debug-b64|list-dirs-b64|logs|clear-logs}"
     exit 1
     ;;
 esac

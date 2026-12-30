@@ -60,11 +60,11 @@ if [ ! -f "$DATA_DIR/settings.json" ]; then
     cp -f "$MODPATH/config/default_settings.json" "$DATA_DIR/settings.json"
   elif [ "$TARGET_VARIANT" = "x86_64" ]; then
     cat << 'EOF' > "$DATA_DIR/settings.json"
-{"mode":"always","auto_boot":true,"ipv6_mode":"block","dns_mode":"proxy","ping_url":"https://cp.cloudflare.com/generate_204","hotspot_proxy":false,"health_check":true,"theme":"auto"}
+{"mode":"always","auto_boot":true,"ipv6_mode":"block","dns_mode":"proxy","ping_url":"https://cp.cloudflare.com/generate_204","hotspot_proxy":false,"health_check":true,"auto_failover":true,"theme":"auto"}
 EOF
   else
     cat << 'EOF' > "$DATA_DIR/settings.json"
-{"mode":"mobile_only","auto_boot":true,"ipv6_mode":"block","dns_mode":"proxy","ping_url":"https://cp.cloudflare.com/generate_204","hotspot_proxy":false,"health_check":true,"theme":"auto"}
+{"mode":"mobile_only","auto_boot":true,"ipv6_mode":"block","dns_mode":"proxy","ping_url":"https://cp.cloudflare.com/generate_204","hotspot_proxy":false,"health_check":true,"auto_failover":true,"theme":"auto"}
 EOF
   fi
 elif [ "$TARGET_VARIANT" = "x86_64" ] && grep -q '"mobile_only"' "$DATA_DIR/settings.json" 2>/dev/null; then
@@ -86,6 +86,8 @@ set_perm_recursive "$MODPATH/bin" 0 0 0755 0755
 set_perm_recursive "$MODPATH/scripts" 0 0 0755 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm "$MODPATH/uninstall.sh" 0 0 0755
+[ -f "$MODPATH/action.sh" ] && set_perm "$MODPATH/action.sh" 0 0 0755
+[ -f "$MODPATH/hotinstall.sh" ] && set_perm "$MODPATH/hotinstall.sh" 0 0 0755
 
 ui_print "- Cleaning up any running previous version..."
 for PDIR in /proc/[0-9]*; do

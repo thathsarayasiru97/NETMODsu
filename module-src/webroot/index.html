@@ -126,6 +126,20 @@
             </div>
           </div>
 
+          <!-- Connected Hotspot Devices Card -->
+          <div id="hotspot-devices-card" class="m3-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="m3-title-md">Connected Hotspot Devices</h2>
+                <p id="hotspot-client-count" class="m3-body-sm">Live tethered client monitor</p>
+              </div>
+              <button id="btn-hotspot-refresh" class="m3-btn m3-btn-tonal" type="button">Refresh</button>
+            </div>
+            <div id="hotspot-devices-list" class="hotspot-devices-list">
+              <div class="hotspot-empty">No connected devices detected</div>
+            </div>
+          </div>
+
           <!-- Routing Mode Segmented Control -->
           <div id="routing-mode-card" class="m3-card">
             <div class="card-header">
@@ -287,6 +301,15 @@
                 <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
               </button>
             </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Smart Auto-Failover</div>
+                <div class="setting-desc">Switch to lowest-latency working profile when 3 consecutive probes fail</div>
+              </div>
+              <button id="set-autofailover" class="m3-switch sm" type="button" role="switch" aria-checked="true" aria-label="Smart auto-failover">
+                <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+              </button>
+            </div>
             <div class="setting-row column">
               <div class="setting-title">IPv6 Handling</div>
               <div class="m3-segmented" role="group" aria-label="IPv6 mode">
@@ -315,10 +338,22 @@
           <div class="m3-card">
             <div class="card-header-row">
               <div>
-                <h2 class="m3-title-md">Quick Settings Tile</h2>
-                <p class="m3-body-sm">Instantly toggle NETMODsu right from your status notification shade</p>
+                <h2 class="m3-title-md">Quick Settings &amp; KernelSU Action</h2>
+                <p class="m3-body-sm">Toggle NETMODsu instantly without opening the WebUI</p>
               </div>
-              <button id="btn-toggle-qs-tile" class="m3-btn m3-btn-filled" type="button">Toggle Tile State</button>
+              <button id="btn-toggle-qs-tile" class="m3-btn m3-btn-filled" type="button">Test Toggle</button>
+            </div>
+            <div class="qs-tile-box">
+              <div class="setting-desc">
+                <strong>KernelSU / APatch Action Button:</strong> Enabled! Open the KernelSU Manager app &mdash; the native <em>Action</em> button is directly on the NETMODsu card. Tapping it runs <code>action.sh</code> to toggle the proxy with an instant root toast notification.
+              </div>
+              <div class="setting-desc">
+                <strong>Status Bar Pull-Down Tile:</strong> To add a tile to your Android notification shade via QuickTile or MacroDroid, set the root command to:
+              </div>
+              <div class="qs-code-row">
+                <code id="qs-cmd-text" class="qs-code-snippet">su -c sh /data/adb/modules/netmodsu/action.sh</code>
+                <button id="btn-copy-qs-cmd" class="m3-btn m3-btn-tonal" type="button">Copy</button>
+              </div>
             </div>
           </div>
 
