@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.netmodsu.qs">
+
+    <application
+        android:allowBackup="false"
+        android:icon="@android:ic_menu_compass"
+        android:label="NETMODsu Tile"
+        android:supportsRtl="true">
+
+        <service
+            android:name=".NetModTileService"
+            android:exported="true"
+            android:icon="@android:ic_menu_compass"
+            android:label="NETMODsu"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.TILE_SERVICE" />
+            </intent-filter>
+        </service>
+
+    </application>
+
+</manifest>
